@@ -144,10 +144,13 @@ class Command(BaseCommand):
             ('MBB 301', 'Macromolecular Structure & Folding', 3, 3, '1st Semester'),
             ('MBB 305', 'Enzymology & Metabolic Regulation', 3, 3, '1st Semester'),
             ('MBB 310', 'Spectroscopy & Structural Methods Lab', 4, 3, '1st Semester'),
+            ('MBB 312', 'Molecular Biophysics of Membranes', 3, 3, '1st Semester'),
             ('MBB 315', 'Computational Structural Biology', 3, 3, '2nd Semester'),
             ('MBB 320', 'Nucleic Acid Biochemistry', 3, 3, '2nd Semester'),
             ('MBB 401', 'Senior Molecular Biophysics Seminar', 3, 4, '1st Semester'),
             ('MBB 405', 'Membrane Proteins & Signal Transduction', 3, 4, '1st Semester'),
+            ('MBB 410', 'Cryo-EM & X-Ray Crystallography', 4, 4, '1st Semester'),
+            ('MBB 490', 'Undergraduate Research Thesis', 4, 4, '2nd Semester'),
         ]
         subjects = {}
         for code, desc, units, yr, sem in subject_specs:
@@ -214,13 +217,11 @@ class Command(BaseCommand):
 
         # 9. Class Schedules (active 1st Sem + 2nd Sem)
         schedule_specs = [
-            # BSMBB - 3A (Lyza Mae's section - 1st Sem)
+            # BSMBB - 3A (Lyza Mae's section - 1st Sem, exclusively 3rd Year subjects)
             ('MBB 301', 'BSMBB - 3A', 'FAC-2018-001', 'SHM C-201', term_curr_1, 'Monday', time(8, 0), time(9, 30), 'blue'),
             ('MBB 305', 'BSMBB - 3A', 'FAC-2019-004', 'YSC 214', term_curr_1, 'Tuesday', time(9, 0), time(10, 30), 'green'),
             ('MBB 310', 'BSMBB - 3A', 'FAC-2021-019', 'BASS 305', term_curr_1, 'Wednesday', time(10, 0), time(12, 0), 'purple'),
-            ('MBB 101', 'BSMBB - 3A', 'FAC-2018-001', 'SHM C-201', term_curr_1, 'Thursday', time(11, 0), time(12, 30), 'amber'),
-            ('BIO 101', 'BSMBB - 3A', 'FAC-2020-011', 'KBL 110', term_curr_1, 'Friday', time(8, 0), time(9, 30), 'teal'),
-            ('CHEM 101', 'BSMBB - 3A', 'FAC-2022-025', 'BASS 305', term_curr_1, 'Thursday', time(14, 0), time(16, 0), 'rose'),
+            ('MBB 312', 'BSMBB - 3A', 'FAC-2018-001', 'KBL 110', term_curr_1, 'Thursday', time(11, 0), time(12, 30), 'amber'),
             # BSMBB - 3A (2nd Sem)
             ('MBB 315', 'BSMBB - 3A', 'FAC-2021-019', 'BASS 102', term_curr_2, 'Monday', time(9, 0), time(10, 30), 'blue'),
             ('MBB 320', 'BSMBB - 3A', 'FAC-2019-004', 'SHM C-201', term_curr_2, 'Wednesday', time(11, 0), time(12, 30), 'green'),
@@ -254,14 +255,12 @@ class Command(BaseCommand):
 
         # 10. Enrollment Grades
         grade_specs = [
-            # Lyza Mae M. Miñoza - 2025-2026 1st Sem (includes exact 3 subjects & grades from screenshot + 3rd yr MBB)
-            ('23000707', 'MBB 101', term_curr_1, Decimal('92.00'), Decimal('93.00')),   # -> 92.7 -> 1.50
-            ('23000707', 'BIO 101', term_curr_1, Decimal('89.00'), Decimal('90.00')),   # -> 89.7 -> 1.75
-            ('23000707', 'CHEM 101', term_curr_1, Decimal('86.00'), Decimal('87.00')),  # -> 86.7 -> 2.00
+            # Lyza Mae M. Miñoza - 2025-2026 1st Sem (exclusively 3rd Year subjects)
             ('23000707', 'MBB 301', term_curr_1, Decimal('95.00'), Decimal('96.00')),   # -> 95.7 -> 1.25
-            ('23000707', 'MBB 305', term_curr_1, Decimal('93.00'), Decimal('94.50')),   # -> 94.05 -> 1.25
-            ('23000707', 'MBB 310', term_curr_1, Decimal('91.00'), Decimal('92.50')),   # -> 92.05 -> 1.50
-            # Lyza Mae prior terms (for GWA progression chart!)
+            ('23000707', 'MBB 305', term_curr_1, Decimal('92.00'), Decimal('93.00')),   # -> 92.7 -> 1.50
+            ('23000707', 'MBB 310', term_curr_1, Decimal('89.00'), Decimal('90.00')),   # -> 89.7 -> 1.75
+            ('23000707', 'MBB 312', term_curr_1, Decimal('86.00'), Decimal('87.00')),   # -> 86.7 -> 2.00
+            # Lyza Mae prior terms (2nd Year in 2024-2025, for GWA progression chart!)
             ('23000707', 'MBB 201', term_prev_1, Decimal('89.00'), Decimal('90.00')),
             ('23000707', 'MBB 204', term_prev_1, Decimal('87.00'), Decimal('88.50')),
             ('23000707', 'MBB 210', term_prev_2, Decimal('92.00'), Decimal('94.00')),

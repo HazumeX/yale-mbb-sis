@@ -258,5 +258,30 @@
   if (new URLSearchParams(window.location.search).get('open') === 'add') {
     document.getElementById('addScheduleModal').classList.add('open');
   }
+
+  const SCHED_SUBJECTS = {{ sched_subjects_json|safe }};
+  const SECTION_YEARS = {{ sections_year_json|safe }};
+  const schedSectionEl = document.getElementById('id_section');
+  const schedSubjectEl = document.getElementById('id_subject');
+
+  function filterScheduleSubjects() {
+    if (!schedSectionEl || !schedSubjectEl) return;
+    const yr = SECTION_YEARS[schedSectionEl.value];
+    const list = yr ? SCHED_SUBJECTS.filter((s) => s.year_level === yr) : SCHED_SUBJECTS;
+    const current = schedSubjectEl.value;
+    schedSubjectEl.innerHTML = '';
+    list.forEach((s) => {
+      const opt = document.createElement('option');
+      opt.value = String(s.id);
+      opt.textContent = s.label;
+      if (String(s.id) === current) opt.selected = true;
+      schedSubjectEl.appendChild(opt);
+    });
+  }
+
+  if (schedSectionEl) {
+    schedSectionEl.addEventListener('change', filterScheduleSubjects);
+    filterScheduleSubjects();
+  }
 </script>
 {% endblock %}

@@ -257,21 +257,22 @@
         <div class="modal-body" style="display:flex;flex-direction:column;gap:14px;">
           <div class="form-group">
             <label>Student</label>
-            <select name="student" id="eg_student" required>
+            <select name="student" id="eg_student" onchange="filterSingleSubjects()" required>
               {% for s in all_students %}
-                <option value="{{ s.pk }}" {% if selected_student and s.pk == selected_student.pk %}selected{% endif %}>
-                  {{ s.student_id }} — {{ s.full_name }}
+                <option
+                  value="{{ s.pk }}"
+                  data-year="{{ s.year_level }}"
+                  data-year-label="{{ s.get_year_level_display }}"
+                  {% if selected_student and s.pk == selected_student.pk %}selected{% endif %}
+                >
+                  {{ s.student_id }} — {{ s.full_name }} ({{ s.get_year_level_display }})
                 </option>
               {% endfor %}
             </select>
           </div>
           <div class="form-group">
-            <label>Subject</label>
-            <select name="subject" id="eg_subject" required>
-              {% for subj in subjects %}
-                <option value="{{ subj.pk }}">{{ subj.code }} — {{ subj.description }} ({{ subj.units }}u)</option>
-              {% endfor %}
-            </select>
+            <label id="eg_subject_label">Subject</label>
+            <select name="subject" id="eg_subject" required></select>
           </div>
           <div class="form-group">
             <label>Academic Term</label>
@@ -317,19 +318,17 @@
           <div class="form-grid-2" style="margin-bottom:16px;">
             <div class="form-group">
               <label>Section</label>
-              <select name="bulk_section" id="bulkSectionSelect" onchange="filterBulkStudents()">
+              <select name="bulk_section" id="bulkSectionSelect" onchange="filterBulkSection()">
                 {% for sec in sections %}
-                  <option value="{{ sec.pk }}">{{ sec.code }}</option>
+                  <option value="{{ sec.pk }}" data-year="{{ sec.year_level }}" data-year-label="{{ sec.get_year_level_display }}">
+                    {{ sec.code }} ({{ sec.get_year_level_display }})
+                  </option>
                 {% endfor %}
               </select>
             </div>
             <div class="form-group">
-              <label>Subject</label>
-              <select name="bulk_subject">
-                {% for subj in subjects %}
-                  <option value="{{ subj.pk }}">{{ subj.code }} — {{ subj.description }}</option>
-                {% endfor %}
-              </select>
+              <label id="bulk_subject_label">Subject</label>
+              <select name="bulk_subject" id="bulkSubjectSelect" required></select>
             </div>
           </div>
           <input type="hidden" name="bulk_term" value="{{ selected_term.pk }}" />
@@ -393,21 +392,81 @@
     });
   }
 
+  const ALL_SUBJECTS = {{ subjects_json|safe }};
+
+  function populateSubjectsByYear(selectEl, labelEl, yearLevel, yearLabel, includeUnits, preselectId) {
+    const matching = ALL_SUBJECTS.filter((s) => String(s.year_level) === String(yearLevel));
+    selectEl.innerHTML = '';
+    if (labelEl) {
+      labelEl.textContent = yearLabel ? `Subject (${yearLabel} Exclusive)` : 'Subject';
+    }
+    if (!matching.length) {
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = `No subjects configured for ${yearLabel || 'this year level'}`;
+      opt.disabled = true;
+      opt.selected = true;
+      selectEl.appendChild(opt);
+      return;
+    }
+    matching.forEach((s) => {
+      const opt = document.createElement('option');
+      opt.value = String(s.id);
+      opt.textContent = includeUnits
+        ? `${s.code} — ${s.description} (${s.units}u)`
+        : `${s.code} — ${s.description}`;
+      if (preselectId && String(s.id) === String(preselectId)) {
+        opt.selected = true;
+      }
+      selectEl.appendChild(opt);
+    });
+  }
+
+  function filterSingleSubjects(preselectSubjectId = null) {
+    const studentSel = document.getElementById('eg_student');
+    const selectedOpt = studentSel.options[studentSel.selectedIndex];
+    if (!selectedOpt) return;
+    populateSubjectsByYear(
+      document.getElementById('eg_subject'),
+      document.getElementById('eg_subject_label'),
+      selectedOpt.dataset.year,
+      selectedOpt.dataset.yearLabel,
+      true,
+      preselectSubjectId
+    );
+  }
+
   function openEditGrade(studentId, subjectId, termId, mid, fin) {
     document.getElementById('eg_student').value = studentId;
-    document.getElementById('eg_subject').value = subjectId;
+    filterSingleSubjects(subjectId);
     document.getElementById('eg_term').value = termId;
     document.getElementById('eg_midterm').value = mid;
     document.getElementById('eg_final').value = fin;
     document.getElementById('encodeGradeModal').classList.add('open');
   }
 
-  function filterBulkStudents() {
-    const secId = document.getElementById('bulkSectionSelect').value;
+  function filterBulkSection() {
+    const secSel = document.getElementById('bulkSectionSelect');
+    const secId = secSel.value;
+    const selectedOpt = secSel.options[secSel.selectedIndex];
+
     document.querySelectorAll('#bulkStudentsBody tr').forEach((tr) => {
       tr.style.display = tr.dataset.sec === secId ? '' : 'none';
     });
+
+    if (selectedOpt) {
+      populateSubjectsByYear(
+        document.getElementById('bulkSubjectSelect'),
+        document.getElementById('bulk_subject_label'),
+        selectedOpt.dataset.year,
+        selectedOpt.dataset.yearLabel,
+        false,
+        null
+      );
+    }
   }
-  filterBulkStudents();
+
+  filterSingleSubjects();
+  filterBulkSection();
 </script>
 {% endblock %}

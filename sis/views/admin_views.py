@@ -310,6 +310,18 @@ def admin_grades(request):
             student = get_object_or_404(StudentProfile, pk=request.POST.get('student'))
             subject = get_object_or_404(Subject, pk=request.POST.get('subject'))
             term = get_object_or_404(AcademicTerm, pk=request.POST.get('academic_term'))
+
+            if subject.year_level != student.year_level:
+                messages.error(
+                    request,
+                    f'Cannot encode {subject.code} ({subject.get_year_level_display()}) for '
+                    f'{student.full_name} ({student.get_year_level_display()}). '
+                    f'Only {student.get_year_level_display()} subjects are allowed.',
+                )
+                return redirect(
+                    f"{request.path}?academic_year={term.academic_year}&semester={term.semester}&student_id={student.student_id}"
+                )
+
             try:
                 mid = Decimal(request.POST.get('midterm_score')) if request.POST.get('midterm_score') else None
                 fin = Decimal(request.POST.get('final_score')) if request.POST.get('final_score') else None
@@ -333,6 +345,16 @@ def admin_grades(request):
             subject = get_object_or_404(Subject, pk=request.POST.get('bulk_subject'))
             term = get_object_or_404(AcademicTerm, pk=request.POST.get('bulk_term'))
             section = get_object_or_404(Section, pk=request.POST.get('bulk_section'))
+
+            if subject.year_level != section.year_level:
+                messages.error(
+                    request,
+                    f'Cannot bulk encode {subject.code} ({subject.get_year_level_display()}) for '
+                    f'{section.code} ({section.get_year_level_display()}). '
+                    f'Select a {section.get_year_level_display()} subject.',
+                )
+                return redirect('admin_grades')
+
             updated = 0
             for stu in StudentProfile.objects.filter(section=section):
                 m_val = request.POST.get(f'mid_{stu.id}', '').strip()
@@ -443,6 +465,20 @@ def admin_grades(request):
         'failed': failed_students,
     }
 
+    subjects_qs = Subject.objects.all()
+    subjects_json = json.dumps([
+        {
+            'id': s.pk,
+            'code': s.code,
+            'description': s.description,
+            'units': s.units,
+            'year_level': s.year_level,
+            'year_label': s.get_year_level_display(),
+            'semester': s.semester,
+        }
+        for s in subjects_qs
+    ])
+
     return render(
         request,
         'admin_portal/grades.html',
@@ -455,7 +491,8 @@ def admin_grades(request):
             'selected_term': term,
             'year_choices': YEAR_LEVEL_CHOICES,
             'sections': Section.objects.all(),
-            'subjects': Subject.objects.all(),
+            'subjects': subjects_qs,
+            'subjects_json': subjects_json,
             'terms': AcademicTerm.objects.all(),
             'year_level_filter': year_level_filter,
             'section_filter': section_filter,
@@ -481,7 +518,15 @@ def admin_schedule(request):
         if action == 'add_schedule':
             form = ClassScheduleForm(request.POST)
             if form.is_valid():
-                sc = form.save()
+                sc = form.save(commit=False)
+                if sc.subject.year_level != sc.section.year_level:
+                    messages.error(
+                        request,
+                        f'Cannot schedule {sc.subject.code} ({sc.subject.get_year_level_display()}) '
+                        f'for {sc.section.code} ({sc.section.get_year_level_display()}).',
+                    )
+                    return redirect('admin_schedule')
+                sc.save()
                 messages.success(request, f'Scheduled {sc.subject.code} for {sc.section.code} on {sc.day_of_week}.')
             else:
                 for field, errs in form.errors.items():
@@ -552,6 +597,17 @@ def admin_schedule(request):
             'busy_days': ', '.join(busy_days) if busy_days else 'Fully Available',
         })
 
+    all_sections = Section.objects.all()
+    sched_subjects_json = json.dumps([
+        {
+            'id': s.pk,
+            'label': f'{s.code} - {s.description}',
+            'year_level': s.year_level,
+        }
+        for s in Subject.objects.all()
+    ])
+    sections_year_json = json.dumps({str(sec.pk): sec.year_level for sec in all_sections})
+
     return render(
         request,
         'admin_portal/schedule.html',
@@ -565,12 +621,14 @@ def admin_schedule(request):
             'semester_filter': semester_filter,
             'section_filter': section_filter,
             'semesters': ['1st Semester', '2nd Semester', 'Summer'],
-            'sections': Section.objects.all(),
+            'sections': all_sections,
             'rooms': Room.objects.all(),
             'todays_schedules': todays_schedules,
             'today_name': today_name,
             'schedule_form': ClassScheduleForm(initial={'academic_term': term}),
             'room_form': RoomForm(),
             'faculty_availability': faculty_availability,
+            'sched_subjects_json': sched_subjects_json,
+            'sections_year_json': sections_year_json,
         },
     )

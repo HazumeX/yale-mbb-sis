@@ -90,3 +90,65 @@ class YaleMBBSISTests(TestCase):
         csv_resp = self.client.get(f"{reverse('admin_reports')}?export=gwa_csv")
         self.assertEqual(csv_resp.status_code, 200)
         self.assertIn('text/csv', csv_resp['Content-Type'])
+
+    def test_grade_encoding_blocks_wrong_year_level_subject(self):
+        self.client.login(username='Elena_Vance', password='admin123')
+        first_year_student = StudentProfile.objects.get(student_id='25002101')  # 1st Year
+        fourth_year_subject = Subject.objects.get(code='MBB 401')               # 4th Year
+        first_year_subject = Subject.objects.get(code='MATH 115')               # 1st Year
+        term = AcademicTerm.get_active()
+
+        # Attempt to encode a 4th-year subject on a 1st-year student -> blocked
+        self.client.post(
+            reverse('admin_grades'),
+            {
+                'action': 'encode_single',
+                'student': first_year_student.pk,
+                'subject': fourth_year_subject.pk,
+                'academic_term': term.pk,
+                'midterm_score': '90',
+                'final_score': '92',
+            },
+        )
+        self.assertFalse(
+            EnrollmentGrade.objects.filter(
+                student=first_year_student, subject=fourth_year_subject, academic_term=term
+            ).exists()
+        )
+
+        # Attempt to bulk encode a 4th-year subject on a 1st-year section -> blocked
+        self.client.post(
+            reverse('admin_grades'),
+            {
+                'action': 'bulk_encode',
+                'bulk_section': first_year_student.section.pk,
+                'bulk_subject': fourth_year_subject.pk,
+                'bulk_term': term.pk,
+                f'mid_{first_year_student.pk}': '90',
+                f'fin_{first_year_student.pk}': '92',
+            },
+        )
+        self.assertFalse(
+            EnrollmentGrade.objects.filter(
+                student=first_year_student, subject=fourth_year_subject, academic_term=term
+            ).exists()
+        )
+
+        # Encoding a matching 1st-year subject -> succeeds
+        self.client.post(
+            reverse('admin_grades'),
+            {
+                'action': 'encode_single',
+                'student': first_year_student.pk,
+                'subject': first_year_subject.pk,
+                'academic_term': term.pk,
+                'midterm_score': '91',
+                'final_score': '93',
+            },
+        )
+        self.assertTrue(
+            EnrollmentGrade.objects.filter(
+                student=first_year_student, subject=first_year_subject, academic_term=term
+            ).exists()
+        )
+
