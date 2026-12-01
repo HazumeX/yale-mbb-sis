@@ -1,0 +1,225 @@
+{% extends "base_portal.html" %}
+{% block title %}Announcements — Yale University SIS{% endblock %}
+{% block topbar_subtitle %}Admin Dashboard{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h2 class="page-title">Announcements</h2>
+      <div class="breadcrumb">Dashboard &rsaquo; Announcements</div>
+    </div>
+    <button type="button" class="btn btn-primary" data-modal-open="createAnnModal">
+      <i data-lucide="plus"></i> Post Announcement
+    </button>
+  </div>
+
+  <!-- 4 KPI Cards -->
+  <div class="kpi-grid-4" style="margin-bottom:20px;">
+    <div class="kpi-card" style="display:flex;align-items:center;gap:14px;">
+      <div class="kpi-icon-circle kpi-navy"><i data-lucide="megaphone"></i></div>
+      <div>
+        <div class="kpi-label">Total Posts</div>
+        <div class="kpi-value">{{ total_count }}</div>
+      </div>
+    </div>
+    <div class="kpi-card" style="display:flex;align-items:center;gap:14px;">
+      <div class="kpi-icon-circle kpi-sky"><i data-lucide="pin"></i></div>
+      <div>
+        <div class="kpi-label">Pinned Notices</div>
+        <div class="kpi-value">{{ pinned_count }}</div>
+      </div>
+    </div>
+    <div class="kpi-card" style="display:flex;align-items:center;gap:14px;">
+      <div class="kpi-icon-circle kpi-coral"><i data-lucide="alert-triangle"></i></div>
+      <div>
+        <div class="kpi-label">Urgent Alerts</div>
+        <div class="kpi-value">{{ urgent_count }}</div>
+      </div>
+    </div>
+    <div class="kpi-card" style="display:flex;align-items:center;gap:14px;">
+      <div class="kpi-icon-circle kpi-emerald"><i data-lucide="eye"></i></div>
+      <div>
+        <div class="kpi-label">Student Reads</div>
+        <div class="kpi-value">{{ total_reads }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <form method="get" class="filter-bar">
+    <div class="form-group grow">
+      <label>Search Announcements</label>
+      <input type="text" name="q" value="{{ q }}" placeholder="Search title or message..." />
+    </div>
+    <div class="form-group">
+      <label>Category</label>
+      <select name="category" onchange="this.form.submit()">
+        <option value="">All Categories</option>
+        {% for c in categories %}
+          <option value="{{ c }}" {% if cat_filter == c %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Target Audience</label>
+      <select name="audience" onchange="this.form.submit()">
+        <option value="">All Audiences</option>
+        {% for a in audiences %}
+          <option value="{{ a }}" {% if aud_filter == a %}selected{% endif %}>{{ a }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary btn-sm"><i data-lucide="search"></i> Filter</button>
+    <a href="{% url 'admin_announcements' %}" class="btn btn-outline btn-sm">Reset</a>
+  </form>
+
+  <!-- Announcements Feed -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><i data-lucide="list"></i> Published Announcements</div>
+    </div>
+
+    {% for ann in announcements %}
+      <div class="announcement-item {% if ann.is_pinned %}pinned{% endif %}">
+        <div class="announcement-item-head">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            {% if ann.is_pinned %}
+              <span class="badge badge-blue"><i data-lucide="pin" style="width:12px;height:12px;"></i> Pinned</span>
+            {% endif %}
+            <h4>{{ ann.title }}</h4>
+            <span class="badge {% if ann.category == 'Urgent' %}badge-red{% elif ann.category == 'Event' %}badge-purple{% elif ann.category == 'Schedule' %}badge-amber{% else %}badge-blue{% endif %}">
+              {{ ann.category }}
+            </span>
+          </div>
+
+          <div style="display:flex;gap:6px;flex-shrink:0;">
+            <form method="post" style="display:inline;">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="toggle_pin" />
+              <input type="hidden" name="announcement_pk" value="{{ ann.pk }}" />
+              <button type="submit" class="btn btn-outline btn-sm" title="Pin / Unpin">
+                <i data-lucide="pin"></i> {% if ann.is_pinned %}Unpin{% else %}Pin{% endif %}
+              </button>
+            </form>
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              onclick="openEditAnn(this)"
+              data-pk="{{ ann.pk }}"
+              data-title="{{ ann.title }}"
+              data-cat="{{ ann.category }}"
+              data-aud="{{ ann.target_audience }}"
+              data-content="{{ ann.content }}"
+              data-pinned="{{ ann.is_pinned|yesno:'1,0' }}"
+            >
+              <i data-lucide="pencil"></i> Edit
+            </button>
+            <form method="post" style="display:inline;" onsubmit="return confirm('Delete this announcement?');">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="delete" />
+              <input type="hidden" name="announcement_pk" value="{{ ann.pk }}" />
+              <button type="submit" class="btn btn-danger btn-sm btn-icon"><i data-lucide="trash-2"></i></button>
+            </form>
+          </div>
+        </div>
+        <p style="margin-top:6px;">{{ ann.content }}</p>
+        <div class="announcement-meta">
+          <span><i data-lucide="users" style="width:12px;height:12px;vertical-align:-2px;"></i> Audience: {{ ann.target_audience }}</span>
+          <span><i data-lucide="calendar" style="width:12px;height:12px;vertical-align:-2px;"></i> {{ ann.created_at|date:"M d, Y • g:i A" }}</span>
+          <span><i data-lucide="eye" style="width:12px;height:12px;vertical-align:-2px;"></i> {{ ann.reads_count }} read(s)</span>
+        </div>
+      </div>
+    {% empty %}
+      <div class="empty-state">
+        <div class="empty-icon"><i data-lucide="megaphone-off"></i></div>
+        <p>No announcements match your filters.</p>
+      </div>
+    {% endfor %}
+  </div>
+
+  <!-- Create Announcement Modal -->
+  <div class="modal-backdrop" id="createAnnModal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3><i data-lucide="megaphone"></i> Post New Announcement</h3>
+        <button type="button" class="modal-close" data-modal-close><i data-lucide="x"></i></button>
+      </div>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="create" />
+        <div class="modal-body" style="display:flex;flex-direction:column;gap:14px;">
+          <div class="form-group"><label>Title *</label>{{ form.title }}</div>
+          <div class="form-grid-2">
+            <div class="form-group"><label>Category</label>{{ form.category }}</div>
+            <div class="form-group"><label>Target Audience</label>{{ form.target_audience }}</div>
+          </div>
+          <div class="form-group"><label>Message Content *</label>{{ form.content }}</div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer;">
+            {{ form.is_pinned }} Pin to top of announcement feeds
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-modal-close>Cancel</button>
+          <button type="submit" class="btn btn-primary">Publish Announcement</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit Announcement Modal -->
+  <div class="modal-backdrop" id="editAnnModal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3><i data-lucide="pencil"></i> Edit Announcement</h3>
+        <button type="button" class="modal-close" data-modal-close><i data-lucide="x"></i></button>
+      </div>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="edit" />
+        <input type="hidden" name="announcement_pk" id="ea_pk" />
+        <div class="modal-body" style="display:flex;flex-direction:column;gap:14px;">
+          <div class="form-group"><label>Title *</label><input type="text" name="title" id="ea_title" required /></div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label>Category</label>
+              <select name="category" id="ea_cat">
+                {% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Target Audience</label>
+              <select name="target_audience" id="ea_aud">
+                {% for a in audiences %}<option value="{{ a }}">{{ a }}</option>{% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="form-group"><label>Message Content *</label><textarea name="content" id="ea_content" rows="4" required></textarea></div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer;">
+            <input type="checkbox" name="is_pinned" id="ea_pinned" style="width:auto;" /> Pin to top
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-modal-close>Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function openEditAnn(btn) {
+    document.getElementById('ea_pk').value = btn.dataset.pk;
+    document.getElementById('ea_title').value = btn.dataset.title;
+    document.getElementById('ea_cat').value = btn.dataset.cat;
+    document.getElementById('ea_aud').value = btn.dataset.aud;
+    document.getElementById('ea_content').value = btn.dataset.content;
+    document.getElementById('ea_pinned').checked = btn.dataset.pinned === '1';
+    document.getElementById('editAnnModal').classList.add('open');
+  }
+  if (new URLSearchParams(window.location.search).get('open') === 'add') {
+    document.getElementById('createAnnModal').classList.add('open');
+  }
+</script>
+{% endblock %}

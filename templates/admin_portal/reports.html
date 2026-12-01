@@ -1,0 +1,258 @@
+{% extends "base_portal.html" %}
+{% block title %}Analytics & Reports — Yale University SIS{% endblock %}
+{% block topbar_subtitle %}Admin Dashboard{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h2 class="page-title">Reports & Analytics</h2>
+      <div class="breadcrumb">Dashboard &rsaquo; Reports ({{ selected_term }})</div>
+    </div>
+
+    <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+      <form method="get" class="form-group" style="min-width:210px;">
+        <label>Academic Term</label>
+        <select name="term_id" onchange="this.form.submit()">
+          {% for t in terms %}
+            <option value="{{ t.pk }}" {% if t.pk == selected_term.pk %}selected{% endif %}>{{ t }}</option>
+          {% endfor %}
+        </select>
+      </form>
+      <a href="?term_id={{ selected_term.pk }}&export=enrollment_csv" class="btn btn-outline">
+        <i data-lucide="download"></i> Enrollment CSV
+      </a>
+      <a href="?term_id={{ selected_term.pk }}&export=gwa_csv" class="btn btn-outline">
+        <i data-lucide="file-spreadsheet"></i> GWA Report CSV
+      </a>
+      <button type="button" class="btn btn-primary" onclick="window.print()">
+        <i data-lucide="printer"></i> Print Report
+      </button>
+    </div>
+  </div>
+
+  <!-- Summary KPIs -->
+  <div class="kpi-grid-4" style="margin-bottom:22px;">
+    <div class="kpi-card">
+      <div class="kpi-card-top">
+        <div class="kpi-icon-circle kpi-navy"><i data-lucide="graduation-cap"></i></div>
+      </div>
+      <div class="kpi-value">{{ total_students }}</div>
+      <div class="kpi-label">Total Enrolled Students</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-card-top">
+        <div class="kpi-icon-circle kpi-emerald"><i data-lucide="trophy"></i></div>
+      </div>
+      <div class="kpi-value">{{ honors_count }}</div>
+      <div class="kpi-label">Dean's Honors (GWA &le; 1.75)</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-card-top">
+        <div class="kpi-icon-circle kpi-coral"><i data-lucide="alert-circle"></i></div>
+      </div>
+      <div class="kpi-value">{{ at_risk_count }}</div>
+      <div class="kpi-label">Academic Probation / At-Risk</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-card-top">
+        <div class="kpi-icon-circle kpi-purple"><i data-lucide="users"></i></div>
+      </div>
+      <div class="kpi-value">{{ active_faculty_count }}</div>
+      <div class="kpi-label">Active Faculty Members</div>
+    </div>
+  </div>
+
+  <!-- Row 1 of Diagrams -->
+  <div class="grid-2" style="margin-bottom:20px;">
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-header">
+        <div>
+          <div class="card-title"><i data-lucide="bar-chart-3"></i> Enrollment by Year Level & Gender</div>
+          <div class="card-subtitle">Demographic breakdown across MBB undergraduate levels</div>
+        </div>
+      </div>
+      <div class="chart-box">
+        <canvas id="genderYearChart"></canvas>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-header">
+        <div>
+          <div class="card-title"><i data-lucide="pie-chart"></i> Academic Standing Breakdown</div>
+          <div class="card-subtitle">Honors vs. Good Standing vs. At-Risk ({{ selected_term }})</div>
+        </div>
+      </div>
+      <div class="chart-box">
+        <canvas id="standingChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Row 2 of Diagrams -->
+  <div class="grid-2" style="margin-bottom:20px;">
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-header">
+        <div>
+          <div class="card-title"><i data-lucide="bar-chart-horizontal"></i> Faculty Teaching Load vs. Max Units</div>
+          <div class="card-subtitle">Current term unit allocation per active instructor</div>
+        </div>
+      </div>
+      <div class="chart-box">
+        <canvas id="facultyLoadChart"></canvas>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-header">
+        <div>
+          <div class="card-title"><i data-lucide="layers"></i> Student Enrollment by Section</div>
+          <div class="card-subtitle">Headcount distribution across BSMBB sections</div>
+        </div>
+      </div>
+      <div class="chart-box">
+        <canvas id="sectionChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detailed Tables -->
+  <div class="grid-2">
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-header">
+        <div class="card-title"><i data-lucide="trophy"></i> Dean's Honors List ({{ selected_term }})</div>
+        <span class="badge badge-green">GWA &le; 1.75</span>
+      </div>
+      <div class="table-wrap">
+        <table class="sis-table">
+          <thead>
+            <tr><th>Rank</th><th>Student</th><th>Section</th><th style="text-align:center;">GWA</th></tr>
+          </thead>
+          <tbody>
+            {% for row in honors_list %}
+              <tr>
+                <td><strong>#{{ forloop.counter }}</strong></td>
+                <td>
+                  <div style="font-weight:600;">{{ row.student.full_name }}</div>
+                  <div style="font-size:11.5px;color:var(--yale-muted);">{{ row.student.student_id }}</div>
+                </td>
+                <td>{{ row.student.section.code|default:"—" }}</td>
+                <td style="text-align:center;font-weight:800;color:var(--success);">{{ row.gwa }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="4" style="text-align:center;padding:24px;color:var(--yale-muted);">No honors candidates for this term yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-header">
+        <div class="card-title"><i data-lucide="building"></i> Section Capacity Utilization</div>
+      </div>
+      <div class="table-wrap">
+        <table class="sis-table">
+          <thead>
+            <tr><th>Section</th><th>Year Level</th><th>Enrolled</th><th>Utilization</th></tr>
+          </thead>
+          <tbody>
+            {% for row in section_rows %}
+              <tr>
+                <td><strong>{{ row.section.code }}</strong></td>
+                <td>{{ row.section.get_year_level_display }}</td>
+                <td>{{ row.enrolled }} / {{ row.section.capacity }}</td>
+                <td style="min-width:120px;">
+                  <div style="background:#E2E8F0;height:8px;border-radius:999px;overflow:hidden;">
+                    <div style="background:var(--yale-navy);height:100%;width:{{ row.pct }}%;"></div>
+                  </div>
+                  <small style="color:var(--yale-muted);">{{ row.pct }}%</small>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // 1. Enrollment by Year & Gender
+  new Chart(document.getElementById('genderYearChart'), {
+    type: 'bar',
+    data: {
+      labels: {{ year_labels_json|safe }},
+      datasets: [
+        { label: 'Female', data: {{ female_by_year_json|safe }}, backgroundColor: '#EC4899', borderRadius: 6 },
+        { label: 'Male', data: {{ male_by_year_json|safe }}, backgroundColor: '#00356B', borderRadius: 6 }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+    }
+  });
+
+  // 2. Academic Standing Donut
+  new Chart(document.getElementById('standingChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ["Dean's Honors (≤1.75)", 'Good Standing (1.76–3.00)', 'At-Risk / Failed'],
+      datasets: [{
+        data: {{ standing_json|safe }},
+        backgroundColor: ['#059669', '#286DC0', '#DC2626'],
+        borderWidth: 2,
+        borderColor: '#FFFFFF',
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '62%',
+      plugins: { legend: { position: 'bottom' } }
+    }
+  });
+
+  // 3. Faculty Teaching Load Horizontal Bar
+  new Chart(document.getElementById('facultyLoadChart'), {
+    type: 'bar',
+    data: {
+      labels: {{ fac_labels_json|safe }},
+      datasets: [
+        { label: 'Assigned Units', data: {{ fac_units_json|safe }}, backgroundColor: '#00356B', borderRadius: 6 },
+        { label: 'Max Capacity', data: {{ fac_max_json|safe }}, backgroundColor: '#CBD5E1', borderRadius: 6 }
+      ]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { x: { beginAtZero: true } }
+    }
+  });
+
+  // 4. Section Headcount Bar
+  new Chart(document.getElementById('sectionChart'), {
+    type: 'bar',
+    data: {
+      labels: {{ sec_labels_json|safe }},
+      datasets: [{
+        label: 'Students Enrolled',
+        data: {{ sec_counts_json|safe }},
+        backgroundColor: '#286DC0',
+        borderRadius: 8,
+        maxBarThickness: 42,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } },
+      plugins: { legend: { display: false } }
+    }
+  });
+</script>
+{% endblock %}

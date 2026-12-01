@@ -1,0 +1,262 @@
+{% extends "base_portal.html" %}
+{% load sis_tags %}
+{% block title %}Schedule Management — Yale University SIS{% endblock %}
+{% block topbar_subtitle %}Admin Dashboard{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h2 class="page-title">Schedule</h2>
+      <div class="breadcrumb">Dashboard &rsaquo; Schedule</div>
+    </div>
+
+    <div style="display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;">
+      <form method="get" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+        <div class="form-group" style="min-width:130px;">
+          <label>Year Level</label>
+          <select name="year_level" onchange="this.form.submit()">
+            <option value="all" {% if year_filter == 'all' %}selected{% endif %}>All Years</option>
+            {% for val, label in year_choices %}
+              <option value="{{ val }}" {% if year_filter == val|stringformat:'s' %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group" style="min-width:140px;">
+          <label>Section</label>
+          <select name="section" onchange="this.form.submit()">
+            <option value="">All Sections</option>
+            {% for sec in sections %}
+              <option value="{{ sec.id }}" {% if section_filter == sec.id|stringformat:'s' %}selected{% endif %}>{{ sec.code }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group" style="min-width:145px;">
+          <label>Semester</label>
+          <select name="semester" onchange="this.form.submit()">
+            {% for sem in semesters %}
+              <option value="{{ sem }}" {% if sem == semester_filter %}selected{% endif %}>{{ sem }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </form>
+
+      <button type="button" class="btn btn-primary" data-modal-open="addScheduleModal">
+        <i data-lucide="plus"></i> Add Class Schedule
+      </button>
+    </div>
+  </div>
+
+  <!-- Weekly Schedule + Right Panel (matches Screenshot 9) -->
+  <div class="grid-main-aside">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i data-lucide="calendar-days"></i> Weekly Class Schedule</div>
+      </div>
+
+      <div class="schedule-grid-wrap">
+        <table class="schedule-table">
+          <thead>
+            <tr>
+              <th>Time</th>
+              {% for day in weekdays %}
+                <th>{{ day }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for hour, label in schedule_hours %}
+              <tr>
+                <td class="time-col">{{ label }}</td>
+                {% with row_days=grid|get_item:hour %}
+                  {% for day in weekdays %}
+                    <td>
+                      {% for sc in row_days|get_item:day %}
+                        <div class="sched-pill sched-{{ sc.color_tag }}">
+                          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:4px;">
+                            <strong>{{ sc.subject.code }}</strong>
+                            <form method="post" style="margin:0;" onsubmit="return confirm('Remove this schedule slot?');">
+                              {% csrf_token %}
+                              <input type="hidden" name="action" value="delete_schedule" />
+                              <input type="hidden" name="schedule_pk" value="{{ sc.pk }}" />
+                              <button type="submit" style="background:none;border:none;cursor:pointer;color:inherit;opacity:0.65;" title="Delete">
+                                <i data-lucide="x" style="width:13px;height:13px;"></i>
+                              </button>
+                            </form>
+                          </div>
+                          <small>{{ sc.section.code }}</small>
+                          <small>{{ sc.room.code|default:"TBA" }}</small>
+                          <small style="opacity:0.75;">{{ sc.faculty.full_name|default:"TBA" }}</small>
+                        </div>
+                      {% endfor %}
+                    </td>
+                  {% endfor %}
+                {% endwith %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Right Rail -->
+    <div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i data-lucide="calendar-clock"></i> Today's Schedule ({{ today_name }})</div>
+        </div>
+        {% if todays_schedules %}
+          {% for sc in todays_schedules %}
+            <div class="sched-pill sched-{{ sc.color_tag }}" style="padding:10px 12px;margin-bottom:8px;">
+              <strong>{{ sc.subject.code }} ({{ sc.section.code }})</strong>
+              <small>{{ sc.time_range_label }} &bull; {{ sc.room.code|default:"TBA" }}</small>
+            </div>
+          {% endfor %}
+        {% else %}
+          <p style="text-align:center;color:var(--yale-muted);padding:20px 0;font-size:13px;">
+            No schedules available for today.
+          </p>
+        {% endif %}
+        <a href="?year_level=all&semester={{ semester_filter }}" class="btn btn-outline" style="width:100%;margin-top:8px;justify-content:space-between;">
+          <span>View Full Schedule</span>
+          <i data-lucide="arrow-right"></i>
+        </a>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i data-lucide="zap"></i> Quick Actions</div>
+        </div>
+        <div class="quick-actions-grid">
+          <button type="button" class="quick-action-btn" data-modal-open="addScheduleModal">
+            <i data-lucide="calendar-plus"></i>
+            <span>Add Class</span>
+          </button>
+          <button type="button" class="quick-action-btn" data-modal-open="facultyAvailModal">
+            <i data-lucide="user-check"></i>
+            <span>Faculty Availability</span>
+          </button>
+          <button type="button" class="quick-action-btn" data-modal-open="roomMgmtModal">
+            <i data-lucide="building-2"></i>
+            <span>Room Management</span>
+          </button>
+          <a href="?year_level={{ year_filter }}&section={{ section_filter }}&semester={{ semester_filter }}&export=csv" class="quick-action-btn">
+            <i data-lucide="download"></i>
+            <span>Export Schedule</span>
+          </a>
+          <a href="?year_level=all&semester={{ semester_filter }}" class="quick-action-btn">
+            <i data-lucide="layers"></i>
+            <span>All Years</span>
+          </a>
+          <a href="{% url 'admin_settings' %}#subjects" class="quick-action-btn">
+            <i data-lucide="book-open"></i>
+            <span>Subjects</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Class Schedule Modal -->
+  <div class="modal-backdrop" id="addScheduleModal">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h3><i data-lucide="calendar-plus"></i> Add Class Schedule</h3>
+        <button type="button" class="modal-close" data-modal-close><i data-lucide="x"></i></button>
+      </div>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_schedule" />
+        <div class="modal-body form-grid-2">
+          <div class="form-group"><label>Subject *</label>{{ schedule_form.subject }}</div>
+          <div class="form-group"><label>Section *</label>{{ schedule_form.section }}</div>
+          <div class="form-group"><label>Faculty</label>{{ schedule_form.faculty }}</div>
+          <div class="form-group"><label>Room</label>{{ schedule_form.room }}</div>
+          <div class="form-group"><label>Academic Term *</label>{{ schedule_form.academic_term }}</div>
+          <div class="form-group"><label>Day of Week *</label>{{ schedule_form.day_of_week }}</div>
+          <div class="form-group"><label>Start Time *</label>{{ schedule_form.start_time }}</div>
+          <div class="form-group"><label>End Time *</label>{{ schedule_form.end_time }}</div>
+          <div class="form-group"><label>Card Color Tag</label>{{ schedule_form.color_tag }}</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-modal-close>Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Schedule</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Faculty Availability Modal -->
+  <div class="modal-backdrop" id="facultyAvailModal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3><i data-lucide="user-check"></i> Faculty Availability</h3>
+        <button type="button" class="modal-close" data-modal-close><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="table-wrap">
+          <table class="sis-table">
+            <thead>
+              <tr><th>Faculty</th><th>Classes</th><th>Assigned Days</th></tr>
+            </thead>
+            <tbody>
+              {% for row in faculty_availability %}
+                <tr>
+                  <td><strong>{{ row.faculty.full_name }}</strong></td>
+                  <td>{{ row.classes }}</td>
+                  <td>{{ row.busy_days }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Room Management Modal -->
+  <div class="modal-backdrop" id="roomMgmtModal">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h3><i data-lucide="building-2"></i> Room Management</h3>
+        <button type="button" class="modal-close" data-modal-close><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="table-wrap" style="margin-bottom:18px;">
+          <table class="sis-table">
+            <thead><tr><th>Room Code</th><th>Building</th><th>Type</th><th>Capacity</th></tr></thead>
+            <tbody>
+              {% for r in rooms %}
+                <tr>
+                  <td><strong>{{ r.code }}</strong></td>
+                  <td>{{ r.building }}</td>
+                  <td><span class="badge badge-blue">{{ r.room_type }}</span></td>
+                  <td>{{ r.capacity }} seats</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <h4 style="font-size:14px;color:var(--yale-navy);margin-bottom:10px;">Add New Room</h4>
+        <form method="post" class="form-grid-2">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="add_room" />
+          <div class="form-group"><label>Room Code</label>{{ room_form.code }}</div>
+          <div class="form-group"><label>Building</label>{{ room_form.building }}</div>
+          <div class="form-group"><label>Room Type</label>{{ room_form.room_type }}</div>
+          <div class="form-group"><label>Capacity</label>{{ room_form.capacity }}</div>
+          <div style="grid-column:span 2;display:flex;justify-content:flex-end;">
+            <button type="submit" class="btn btn-primary btn-sm">Add Room</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  if (new URLSearchParams(window.location.search).get('open') === 'add') {
+    document.getElementById('addScheduleModal').classList.add('open');
+  }
+</script>
+{% endblock %}

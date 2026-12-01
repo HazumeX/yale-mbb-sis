@@ -1,0 +1,237 @@
+{% extends "base_portal.html" %}
+{% block title %}Admin Dashboard — Yale University SIS{% endblock %}
+{% block topbar_subtitle %}Admin Dashboard{% endblock %}
+
+{% block content %}
+  <!-- Welcome Strip + 4 KPI Cards (matches Screenshot 7) -->
+  <div class="admin-welcome-strip">
+    <div class="welcome-copy">
+      <div class="welcome-eyebrow">Welcome back,</div>
+      <h2>Admin!</h2>
+      <p>Here's what's happening in the {{ dept_settings.department_name }}.</p>
+      <div class="welcome-term-pill">
+        <i data-lucide="calendar-check" style="width:14px;height:14px;"></i>
+        Academic Year {{ active_term.academic_year }} &bull; {{ active_term.semester }}
+      </div>
+    </div>
+
+    <div class="kpi-grid-4">
+      <div class="kpi-card">
+        <div class="kpi-card-top">
+          <div class="kpi-icon-circle kpi-coral"><i data-lucide="graduation-cap"></i></div>
+        </div>
+        <div class="kpi-value">{{ current_students }}</div>
+        <div class="kpi-label">Current Students</div>
+        <div class="kpi-meta meta-green">+{{ new_students_sem }} this semester</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-card-top">
+          <div class="kpi-icon-circle kpi-slate"><i data-lucide="users"></i></div>
+        </div>
+        <div class="kpi-value">{{ faculty_count }}</div>
+        <div class="kpi-label">Faculty Members</div>
+        <div class="kpi-meta meta-green">Active teaching staff</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-card-top">
+          <div class="kpi-icon-circle kpi-emerald"><i data-lucide="book-open-check"></i></div>
+        </div>
+        <div class="kpi-value">{{ active_classes }}</div>
+        <div class="kpi-label">Active Classes</div>
+        <div class="kpi-meta meta-blue">Ongoing classes</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-card-top">
+          <div class="kpi-icon-circle kpi-amber"><i data-lucide="clipboard-list"></i></div>
+        </div>
+        <div class="kpi-value">{{ pending_requests }}</div>
+        <div class="kpi-label">Pending Requests</div>
+        <div class="kpi-meta meta-red">{% if pending_requests > 0 %}Requires attention{% else %}All caught up{% endif %}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Middle Row: Chart & Recent Enrollment Updates -->
+  <div class="grid-2" style="margin-bottom:20px;">
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-header">
+        <div>
+          <div class="card-title"><i data-lucide="bar-chart-3"></i> Student Distribution by Year Level</div>
+          <div class="card-subtitle">Active and enrolled cohort breakdown across year levels</div>
+        </div>
+      </div>
+      <div class="chart-box">
+        <canvas id="yearLevelChart"></canvas>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-header">
+        <div class="card-title"><i data-lucide="user-plus"></i> Recent Enrollment Updates</div>
+        <a href="{% url 'admin_students' %}" class="btn btn-outline btn-sm">View All</a>
+      </div>
+      {% if recent_enrollments %}
+        <div class="table-wrap">
+          <table class="sis-table">
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Section</th>
+                <th>Registered</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for stu in recent_enrollments %}
+                <tr>
+                  <td>
+                    <div style="font-weight:700;color:#0F172A;">{{ stu.full_name }}</div>
+                    <div style="font-size:11.5px;color:var(--yale-muted);">{{ stu.student_id }}</div>
+                  </td>
+                  <td>{{ stu.section.code|default:"—" }}</td>
+                  <td>{{ stu.date_registered|date:"M d, Y" }}</td>
+                  <td>
+                    <span class="badge {% if stu.status == 'Active' %}badge-green{% else %}badge-amber{% endif %}">
+                      {{ stu.status }}
+                    </span>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state"><p>No student enrollment records yet.</p></div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Bottom Row: Recent Announcements & Quick Actions -->
+  <div class="grid-2">
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-header">
+        <div class="card-title"><i data-lucide="megaphone"></i> Recent Announcements</div>
+        <a href="{% url 'admin_announcements' %}" style="font-size:12.5px;font-weight:600;color:var(--yale-navy);text-decoration:none;">View All &rsaquo;</a>
+      </div>
+      {% if recent_announcements %}
+        {% for ann in recent_announcements %}
+          <div class="announcement-item {% if ann.is_pinned %}pinned{% endif %}">
+            <div class="announcement-item-head">
+              <h4>{{ ann.title }}</h4>
+              <span class="badge {% if ann.category == 'Urgent' %}badge-red{% else %}badge-blue{% endif %}">{{ ann.category }}</span>
+            </div>
+            <p>{{ ann.content|truncatechars:120 }}</p>
+            <div class="announcement-meta">
+              <span>Audience: {{ ann.target_audience }}</span>
+              <span>{{ ann.created_at|date:"M d, Y" }}</span>
+            </div>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty-state"><p>No announcements posted yet.</p></div>
+      {% endif %}
+    </div>
+
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-header">
+        <div class="card-title"><i data-lucide="zap"></i> Quick Actions</div>
+      </div>
+      <div class="quick-actions-grid">
+        <a href="{% url 'admin_students' %}?open=add" class="quick-action-btn">
+          <i data-lucide="user-plus"></i>
+          <span>Create Account</span>
+        </a>
+        <button type="button" class="quick-action-btn" data-modal-open="assignAdvisorModal">
+          <i data-lucide="user-check"></i>
+          <span>Assign Advisor</span>
+        </button>
+        <a href="{% url 'admin_schedule' %}?open=add" class="quick-action-btn">
+          <i data-lucide="calendar-plus"></i>
+          <span>Create Class Schedule</span>
+        </a>
+        <a href="{% url 'admin_announcements' %}?open=add" class="quick-action-btn">
+          <i data-lucide="megaphone"></i>
+          <span>Post Announcement</span>
+        </a>
+        <a href="{% url 'admin_reports' %}" class="quick-action-btn">
+          <i data-lucide="file-bar-chart-2"></i>
+          <span>Generate Report</span>
+        </a>
+        <a href="{% url 'admin_requests' %}" class="quick-action-btn">
+          <i data-lucide="inbox"></i>
+          <span>View Pending Requests</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Assign Advisor Modal -->
+  <div class="modal-backdrop" id="assignAdvisorModal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3><i data-lucide="user-check"></i> Assign Faculty Advisor</h3>
+        <button type="button" class="modal-close" data-modal-close><i data-lucide="x"></i></button>
+      </div>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="assign_advisor" />
+        <div class="modal-body" style="display:flex;flex-direction:column;gap:14px;">
+          <div class="form-group">
+            <label>Select Student</label>
+            <select name="student_pk" required>
+              {% for s in assign_students %}
+                <option value="{{ s.pk }}">{{ s.student_id }} — {{ s.full_name }} ({{ s.section.code|default:"No Section" }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Select Faculty Advisor</label>
+            <select name="faculty_pk" required>
+              {% for f in active_faculty %}
+                <option value="{{ f.pk }}">{{ f.full_name }} — {{ f.position }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-modal-close>Cancel</button>
+          <button type="submit" class="btn btn-primary">Assign Advisor</button>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const yearLabels = {{ year_labels_json|safe }};
+  const yearValues = {{ year_values_json|safe }};
+  const ctx = document.getElementById('yearLevelChart');
+  if (ctx) {
+    new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: yearLabels,
+        datasets: [{
+          label: 'Students',
+          data: yearValues,
+          backgroundColor: ['#00356B', '#286DC0', '#0D9488', '#6366F1'],
+          borderRadius: 10,
+          maxBarThickness: 54,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          y: { beginAtZero: true, ticks: { stepSize: 1 } }
+        },
+        plugins: { legend: { display: false } }
+      }
+    });
+  }
+</script>
+{% endblock %}

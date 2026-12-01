@@ -1,0 +1,413 @@
+{% extends "base_portal.html" %}
+{% load sis_tags %}
+{% block title %}Grades Management — Yale University SIS{% endblock %}
+{% block topbar_subtitle %}Admin Dashboard{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h2 class="page-title">Grades</h2>
+      <div class="breadcrumb">Dashboard &rsaquo; Grades</div>
+    </div>
+  </div>
+
+  <!-- Filters Strip (matches Screenshot 10) -->
+  <form method="get" class="filter-bar">
+    <div class="form-group">
+      <label>Academic Year</label>
+      <select name="academic_year" onchange="this.form.submit()">
+        {% for yr in academic_years %}
+          <option value="{{ yr }}" {% if yr == selected_year %}selected{% endif %}>{{ yr }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Semester</label>
+      <select name="semester" onchange="this.form.submit()">
+        {% for sem in semesters %}
+          <option value="{{ sem }}" {% if sem == selected_semester %}selected{% endif %}>{{ sem }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Year Level</label>
+      <select name="year_level" onchange="this.form.submit()">
+        <option value="">All Year Levels</option>
+        {% for val, label in year_choices %}
+          <option value="{{ val }}" {% if year_level_filter == val|stringformat:'s' %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Section</label>
+      <select name="section" onchange="this.form.submit()">
+        <option value="">All Sections</option>
+        {% for sec in sections %}
+          <option value="{{ sec.id }}" {% if section_filter == sec.id|stringformat:'s' %}selected{% endif %}>{{ sec.code }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group grow">
+      <label>Student ID</label>
+      <select name="student_id" onchange="this.form.submit()">
+        {% for stu in students_dropdown %}
+          <option value="{{ stu.student_id }}" {% if selected_student and stu.student_id == selected_student.student_id %}selected{% endif %}>
+            {{ stu.student_id }} — {{ stu.full_name }}
+          </option>
+        {% empty %}
+          <option value="">No matching students</option>
+        {% endfor %}
+      </select>
+    </div>
+    <a href="?academic_year={{ selected_year }}&semester={{ selected_semester }}&export=csv" class="btn btn-outline">
+      <i data-lucide="download"></i> Export Grades
+    </a>
+  </form>
+
+  <!-- Main Content + Right Analytics Rail -->
+  <div class="grid-main-aside">
+    <div>
+      <!-- Selected Student Summary Card -->
+      <div class="card" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;">
+        <div style="display:flex;align-items:center;gap:16px;">
+          <div class="profile-avatar-lg" style="width:62px;height:62px;font-size:20px;margin-bottom:0;">
+            {% if selected_student %}{{ selected_student.full_name|initials }}{% else %}--{% endif %}
+          </div>
+          <div>
+            <h3 style="font-size:17px;font-weight:800;color:var(--yale-navy);">
+              {{ selected_student.full_name|default:"No Student Selected" }}
+            </h3>
+            {% if selected_student %}
+              <div style="font-size:12.5px;color:var(--yale-muted);">
+                ID: <strong>{{ selected_student.student_id }}</strong> &bull;
+                {{ selected_student.get_year_level_display }} &bull;
+                {{ selected_student.section.code|default:"No Section" }}
+              </div>
+            {% endif %}
+          </div>
+        </div>
+
+        <div style="display:flex;gap:12px;">
+          <div style="border:1px solid var(--yale-border);border-radius:12px;padding:12px 16px;text-align:center;min-width:105px;">
+            <div style="font-size:11px;color:var(--yale-muted);font-weight:600;">Units Enrolled</div>
+            <div style="font-size:22px;font-weight:800;color:var(--yale-navy);margin-top:4px;">{{ units_enrolled }}</div>
+          </div>
+          <div style="border:1px solid var(--yale-border);border-radius:12px;padding:12px 16px;text-align:center;min-width:105px;">
+            <div style="font-size:11px;color:var(--yale-muted);font-weight:600;">Units Earned</div>
+            <div style="font-size:22px;font-weight:800;color:var(--success);margin-top:4px;">{{ units_earned }}</div>
+          </div>
+          <div style="border:1px solid var(--yale-navy);background:var(--yale-blue-soft);border-radius:12px;padding:12px 16px;text-align:center;min-width:130px;">
+            <div style="font-size:11px;color:var(--yale-navy);font-weight:700;">General Weighted Average</div>
+            <div style="font-size:22px;font-weight:800;color:var(--yale-navy);margin-top:4px;">{{ student_gwa|default:"—" }}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subject Grades Table -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i data-lucide="file-spreadsheet"></i> Subject Grades</div>
+          <button type="button" class="btn btn-primary btn-sm" data-modal-open="encodeGradeModal">
+            <i data-lucide="plus"></i> Encode Grade
+          </button>
+        </div>
+
+        <div class="table-wrap">
+          <table class="sis-table">
+            <thead>
+              <tr>
+                <th rowspan="2">Subject Code</th>
+                <th rowspan="2">Subject Description</th>
+                <th rowspan="2" style="text-align:center;">Units</th>
+                <th colspan="2" style="text-align:center;border-bottom:1px solid #CBD5E1;">Grades</th>
+                <th rowspan="2" style="text-align:center;">Final Grade</th>
+                <th rowspan="2" style="text-align:center;">Grade Point</th>
+                <th rowspan="2" style="text-align:center;">Remarks</th>
+                <th rowspan="2" style="text-align:right;">Action</th>
+              </tr>
+              <tr>
+                <th style="text-align:center;">Midterm ({{ dept_settings.midterm_percent }}%)</th>
+                <th style="text-align:center;">Final ({{ dept_settings.final_percent }}%)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for g in student_grades %}
+                <tr>
+                  <td><strong>{{ g.subject.code }}</strong></td>
+                  <td>{{ g.subject.description }}</td>
+                  <td style="text-align:center;">{{ g.subject.units }}</td>
+                  <td style="text-align:center;">{{ g.midterm_score|default:"—" }}</td>
+                  <td style="text-align:center;">{{ g.final_score|default:"—" }}</td>
+                  <td style="text-align:center;font-weight:700;">{{ g.final_numeric|default:"—" }}</td>
+                  <td style="text-align:center;font-weight:800;color:var(--yale-navy);">{{ g.grade_point|default:"—" }}</td>
+                  <td style="text-align:center;">
+                    <span class="badge {% if g.remarks == 'Passed' %}badge-green{% elif g.remarks == 'Failed' %}badge-red{% else %}badge-slate{% endif %}">
+                      {{ g.remarks }}
+                    </span>
+                  </td>
+                  <td style="text-align:right;white-space:nowrap;">
+                    <button
+                      type="button"
+                      class="btn btn-outline btn-sm btn-icon"
+                      title="Edit Grade"
+                      onclick="openEditGrade('{{ g.student_id }}', '{{ g.subject_id }}', '{{ g.academic_term_id }}', '{{ g.midterm_score|default:'' }}', '{{ g.final_score|default:'' }}')"
+                    >
+                      <i data-lucide="pencil"></i>
+                    </button>
+                    <form method="post" style="display:inline;" onsubmit="return confirm('Delete this grade record?');">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="delete_grade" />
+                      <input type="hidden" name="grade_pk" value="{{ g.pk }}" />
+                      <button type="submit" class="btn btn-danger btn-sm btn-icon" title="Delete">
+                        <i data-lucide="trash-2"></i>
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+              {% empty %}
+                <tr>
+                  <td colspan="9" style="text-align:center;padding:28px;color:var(--yale-muted);">
+                    No subject grades encoded for this student in {{ selected_year }} ({{ selected_semester }}).
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="2">Total Units</td>
+                <td style="text-align:center;">{{ units_enrolled }}</td>
+                <td colspan="3" style="text-align:right;">General Weighted Average (GWA)</td>
+                <td style="text-align:center;">{{ student_gwa|default:"—" }}</td>
+                <td colspan="2"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Rail: Grade Distribution Donut, GWA Summary, Quick Actions -->
+    <div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i data-lucide="pie-chart"></i> Grade Distribution (All Students)</div>
+        </div>
+        <div class="chart-box-sm">
+          <canvas id="gradeDistChart"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i data-lucide="activity"></i> GWA Summary</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;font-size:13.5px;">
+          <div style="display:flex;justify-content:space-between;">
+            <span style="color:var(--yale-muted);">Highest GWA</span>
+            <strong style="color:var(--success);">{{ gwa_summary.highest|default:"—" }}</strong>
+          </div>
+          <div style="display:flex;justify-content:space-between;">
+            <span style="color:var(--yale-muted);">Lowest GWA</span>
+            <strong style="color:var(--warning);">{{ gwa_summary.lowest|default:"—" }}</strong>
+          </div>
+          <div style="display:flex;justify-content:space-between;">
+            <span style="color:var(--yale-muted);">Average GWA</span>
+            <strong style="color:var(--yale-navy);">{{ gwa_summary.average|default:"—" }}</strong>
+          </div>
+          <div style="height:1px;background:var(--yale-border);margin:2px 0;"></div>
+          <div style="display:flex;justify-content:space-between;">
+            <span style="color:var(--yale-muted);">Students Passed</span>
+            <span class="badge badge-green">{{ gwa_summary.passed }}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;">
+            <span style="color:var(--yale-muted);">Students Failed</span>
+            <span class="badge badge-red">{{ gwa_summary.failed }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i data-lucide="zap"></i> Quick Actions</div>
+        </div>
+        <div class="quick-actions-grid cols-2">
+          <button type="button" class="quick-action-btn" data-modal-open="encodeGradeModal">
+            <i data-lucide="pen-line"></i>
+            <span>Encode Grades</span>
+          </button>
+          <button type="button" class="quick-action-btn" data-modal-open="bulkEncodeModal">
+            <i data-lucide="table-2"></i>
+            <span>Bulk Encode</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Single Encode Grade Modal -->
+  <div class="modal-backdrop" id="encodeGradeModal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3><i data-lucide="pen-line"></i> Encode Student Grade</h3>
+        <button type="button" class="modal-close" data-modal-close><i data-lucide="x"></i></button>
+      </div>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="encode_single" />
+        <div class="modal-body" style="display:flex;flex-direction:column;gap:14px;">
+          <div class="form-group">
+            <label>Student</label>
+            <select name="student" id="eg_student" required>
+              {% for s in all_students %}
+                <option value="{{ s.pk }}" {% if selected_student and s.pk == selected_student.pk %}selected{% endif %}>
+                  {{ s.student_id }} — {{ s.full_name }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Subject</label>
+            <select name="subject" id="eg_subject" required>
+              {% for subj in subjects %}
+                <option value="{{ subj.pk }}">{{ subj.code }} — {{ subj.description }} ({{ subj.units }}u)</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Academic Term</label>
+            <select name="academic_term" id="eg_term" required>
+              {% for t in terms %}
+                <option value="{{ t.pk }}" {% if t.pk == selected_term.pk %}selected{% endif %}>{{ t }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label>Midterm Score (0–100)</label>
+              <input type="number" step="0.01" min="0" max="100" name="midterm_score" id="eg_midterm" required placeholder="e.g. 92.50" />
+            </div>
+            <div class="form-group">
+              <label>Final Score (0–100)</label>
+              <input type="number" step="0.01" min="0" max="100" name="final_score" id="eg_final" required placeholder="e.g. 94.00" />
+            </div>
+          </div>
+          <p style="font-size:12px;color:var(--yale-muted);">
+            Final Grade ({{ dept_settings.midterm_percent }}% Midterm + {{ dept_settings.final_percent }}% Final), Grade Point (1.00–5.00), and Remarks are calculated automatically.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-modal-close>Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Grade</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Bulk Encode Modal -->
+  <div class="modal-backdrop" id="bulkEncodeModal">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h3><i data-lucide="table-2"></i> Bulk Encode Grades by Section</h3>
+        <button type="button" class="modal-close" data-modal-close><i data-lucide="x"></i></button>
+      </div>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="bulk_encode" />
+        <div class="modal-body">
+          <div class="form-grid-2" style="margin-bottom:16px;">
+            <div class="form-group">
+              <label>Section</label>
+              <select name="bulk_section" id="bulkSectionSelect" onchange="filterBulkStudents()">
+                {% for sec in sections %}
+                  <option value="{{ sec.pk }}">{{ sec.code }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Subject</label>
+              <select name="bulk_subject">
+                {% for subj in subjects %}
+                  <option value="{{ subj.pk }}">{{ subj.code }} — {{ subj.description }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <input type="hidden" name="bulk_term" value="{{ selected_term.pk }}" />
+
+          <div class="table-wrap" style="max-height:300px;overflow-y:auto;">
+            <table class="sis-table">
+              <thead>
+                <tr>
+                  <th>Student ID</th>
+                  <th>Student Name</th>
+                  <th style="width:130px;">Midterm</th>
+                  <th style="width:130px;">Final</th>
+                </tr>
+              </thead>
+              <tbody id="bulkStudentsBody">
+                {% for s in all_students %}
+                  <tr data-sec="{{ s.section_id|default:'' }}">
+                    <td><strong>{{ s.student_id }}</strong></td>
+                    <td>{{ s.full_name }}</td>
+                    <td><input type="number" step="0.01" min="0" max="100" name="mid_{{ s.id }}" placeholder="0-100" /></td>
+                    <td><input type="number" step="0.01" min="0" max="100" name="fin_{{ s.id }}" placeholder="0-100" /></td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-modal-close>Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Bulk Grades</button>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const distData = {{ dist_json|safe }};
+  const dCtx = document.getElementById('gradeDistChart');
+  if (dCtx) {
+    new Chart(dCtx, {
+      type: 'doughnut',
+      data: {
+        labels: ['1.00 - 1.25', '1.26 - 1.75', '1.76 - 2.25', '2.26 - 3.00', '> 3.00 (Failed)'],
+        datasets: [{
+          data: distData,
+          backgroundColor: ['#10B981', '#3B82F6', '#F59E0B', '#8B5CF6', '#EF4444'],
+          borderWidth: 2,
+          borderColor: '#FFFFFF',
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '64%',
+        plugins: {
+          legend: { position: 'right', labels: { boxWidth: 11, font: { size: 11.5 } } }
+        }
+      }
+    });
+  }
+
+  function openEditGrade(studentId, subjectId, termId, mid, fin) {
+    document.getElementById('eg_student').value = studentId;
+    document.getElementById('eg_subject').value = subjectId;
+    document.getElementById('eg_term').value = termId;
+    document.getElementById('eg_midterm').value = mid;
+    document.getElementById('eg_final').value = fin;
+    document.getElementById('encodeGradeModal').classList.add('open');
+  }
+
+  function filterBulkStudents() {
+    const secId = document.getElementById('bulkSectionSelect').value;
+    document.querySelectorAll('#bulkStudentsBody tr').forEach((tr) => {
+      tr.style.display = tr.dataset.sec === secId ? '' : 'none';
+    });
+  }
+  filterBulkStudents();
+</script>
+{% endblock %}

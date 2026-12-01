@@ -1,0 +1,131 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — {{ dept_settings.institution_name|default:"Yale University" }} SIS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Merriweather:wght@700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{% static 'css/yale_sis.css' %}" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="auth-page">
+  <div class="auth-card">
+    <!-- LEFT BRANDING PANEL -->
+    <div class="auth-left">
+      <div class="auth-left-top">
+        <img src="{% static 'img/yale-crest.svg' %}" alt="Yale Crest" style="width:36px;height:36px;" />
+        <div>
+          <div class="serif-brand" style="font-size:15px;font-weight:700;">{{ dept_settings.institution_name|default:"Yale University" }}</div>
+          <div style="font-size:11px;opacity:0.8;">Student Information System</div>
+        </div>
+      </div>
+
+      <div class="auth-left-inner">
+        <img src="{% static 'img/yale-crest.svg' %}" alt="Yale Crest" style="width:68px;height:68px;" />
+        <div style="font-size:12px;opacity:0.85;margin-top:6px;">{{ dept_settings.institution_name|default:"Yale University" }}</div>
+        <h2 class="serif-brand">{{ dept_settings.institution_name|default:"Yale University" }}</h2>
+        <div class="dept-sub">{{ dept_settings.program_name|default:"Bachelor of Science in Molecular Biophysics and Biochemistry" }}</div>
+        <div class="auth-left-divider"></div>
+        <p class="tagline">Advancing knowledge. Building a better tomorrow.</p>
+
+        <div class="bulldog-title serif-brand">Hello, Future Bulldog!</div>
+        <p class="bulldog-copy">
+          Create your account and be part of a community that values curiosity, discovery, and excellence.
+        </p>
+
+        <div class="role-toggle">
+          <a href="{% url 'login' %}?role=student" class="role-btn {% if selected_role == 'student' %}active{% else %}inactive{% endif %}">
+            Student
+          </a>
+          <a href="{% url 'login' %}?role=admin" class="role-btn {% if selected_role == 'admin' %}active{% else %}inactive{% endif %}">
+            Administrator
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT LOGIN FORM -->
+    <div class="auth-right">
+      <h2>Welcome Back!</h2>
+      <p class="auth-sub">
+        {% if selected_role == 'admin' %}
+          Sign in to your administrator account
+        {% else %}
+          Sign in to your student account
+        {% endif %}
+      </p>
+
+      {% if messages %}
+        <div class="alerts-stack">
+          {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <form method="post" class="auth-form">
+        {% csrf_token %}
+        <input type="hidden" name="login_role" value="{{ selected_role }}" />
+
+        <div class="form-group">
+          <label for="id_username">
+            {% if selected_role == 'admin' %}Admin Username{% else %}Student ID{% endif %}
+          </label>
+          <input
+            type="text"
+            id="id_username"
+            name="username"
+            required
+            autofocus
+            value="{{ username_value|default:'' }}"
+            placeholder="{% if selected_role == 'admin' %}Enter your Admin Username{% else %}Enter your Student ID{% endif %}"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="id_password">Password</label>
+          <div class="pw-wrap">
+            <input type="password" id="id_password" name="password" required placeholder="Enter your Password" />
+            <button type="button" class="pw-toggle" data-pw-toggle="id_password" title="Show/Hide Password">
+              <i data-lucide="eye" style="width:17px;height:17px;"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="auth-options">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:500;color:#475569;">
+            <input type="checkbox" name="remember_me" style="width:auto;" />
+            Remember Me
+          </label>
+          <a href="#" onclick="alert('Please contact the MBB Department Registrar (elena.vance@yale.edu) to reset your password.'); return false;">Forgot Password?</a>
+        </div>
+
+        <button type="submit" class="auth-submit">LOGIN</button>
+      </form>
+
+      <div class="auth-footer-links">
+        {% if selected_role == 'student' and dept_settings.allow_student_registration %}
+          Don't have a student account? <a href="{% url 'register' %}">Create Account</a>
+        {% endif %}
+      </div>
+
+      <div class="demo-hint">
+        <strong>Demo Credentials:</strong><br />
+        {% if selected_role == 'admin' %}
+          Admin Username: <code>Elena_Vance</code> &nbsp;|&nbsp; Password: <code>admin123</code>
+        {% else %}
+          Student ID: <code>23000707</code> &nbsp;|&nbsp; Password: <code>student123</code>
+        {% endif %}
+      </div>
+
+      <div class="auth-copyright">
+        &copy; 2026 {{ dept_settings.institution_name|default:"Yale University" }}. All Rights Reserved.
+      </div>
+    </div>
+  </div>
+  <script src="{% static 'js/yale_sis.js' %}"></script>
+</body>
+</html>

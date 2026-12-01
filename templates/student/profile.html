@@ -1,0 +1,205 @@
+{% extends "base_portal.html" %}
+{% load sis_tags %}
+{% block title %}Student Profile — Yale University SIS{% endblock %}
+{% block topbar_subtitle %}Student Profile{% endblock %}
+
+{% block content %}
+  <!-- Title Card -->
+  <div class="card" style="text-align:center; padding:22px;">
+    <h2 style="font-size:24px;font-weight:800;color:var(--yale-navy);">Student Profile</h2>
+    <p style="font-size:13.5px;color:var(--yale-muted);margin-top:4px;">View your personal and academic information.</p>
+  </div>
+
+  <!-- Main Profile Card -->
+  <div class="card">
+    <div style="display:flex;justify-content:flex-end;gap:10px;margin-bottom:8px;">
+      <button type="button" class="btn btn-outline btn-sm" data-modal-open="editContactModal">
+        <i data-lucide="pencil"></i> Edit Contact Info
+      </button>
+      <button type="button" class="btn btn-primary btn-sm" data-modal-open="submitRequestModal">
+        <i data-lucide="file-plus-2"></i> Submit Department Request
+      </button>
+    </div>
+
+    <div class="profile-hero">
+      <div class="profile-avatar-lg">{{ profile.full_name|initials }}</div>
+      <div style="font-size:14px;font-weight:600;color:var(--yale-muted);">Student Profile</div>
+    </div>
+
+    <div class="info-grid-2">
+      <div>
+        <div class="info-row">
+          <div class="info-label">Student ID</div>
+          <div class="info-val">{{ profile.student_id }}</div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">Full Name</div>
+          <div class="info-val">{{ profile.full_name }}</div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">Course</div>
+          <div class="info-val">{{ profile.course }}</div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">Year</div>
+          <div class="info-val">{{ profile.year_level_word }}</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="info-row">
+          <div class="info-label">Section</div>
+          <div class="info-val">{{ profile.section.code|default:"Not assigned" }}</div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">Contact</div>
+          <div class="info-val">{{ profile.contact|default:"Not provided" }}</div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">Email</div>
+          <div class="info-val">{{ profile.email }}</div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">Address</div>
+          <div class="info-val">{{ profile.address|default:"Not provided" }}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Academic Information Block -->
+    <div style="margin-top:26px;">
+      <div style="text-align:center;font-size:16.5px;font-weight:700;color:#334155;padding:12px;background:#F8FAFC;border:1px solid var(--yale-border);border-bottom:none;border-radius:10px 10px 0 0;">
+        Academic Information
+      </div>
+      <table class="academic-info-table">
+        <tr>
+          <td class="field-name">Program</td>
+          <td>{{ profile.program }}</td>
+          <td class="field-name">Advisor / Instructor</td>
+          <td>{{ profile.advisor.full_name|default:"Not provided" }}</td>
+        </tr>
+        <tr>
+          <td class="field-name">Major</td>
+          <td>{{ profile.major }}</td>
+          <td class="field-name">Status</td>
+          <td>
+            <span class="badge {% if profile.status == 'Active' %}badge-green{% else %}badge-amber{% endif %}">
+              {{ profile.status }}
+            </span>
+          </td>
+        </tr>
+        <tr>
+          <td class="field-name">Academic Year</td>
+          <td>{{ active_term.academic_year|default:"Not provided" }}</td>
+          <td class="field-name">Scholarship</td>
+          <td>{{ profile.scholarship|default:"Not provided" }}</td>
+        </tr>
+        <tr>
+          <td class="field-name">Semester</td>
+          <td>{{ active_term.semester|default:"Not provided" }}</td>
+          <td class="field-name">Student Type</td>
+          <td>{{ profile.student_type }}</td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- Recent Student Requests -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><i data-lucide="inbox"></i> My Department Requests</div>
+    </div>
+    {% if my_requests %}
+      <div class="table-wrap">
+        <table class="sis-table">
+          <thead>
+            <tr>
+              <th>Request Type</th>
+              <th>Details</th>
+              <th>Date Submitted</th>
+              <th>Status</th>
+              <th>Admin Remarks</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for req in my_requests %}
+              <tr>
+                <td><strong>{{ req.request_type }}</strong></td>
+                <td>{{ req.details }}</td>
+                <td>{{ req.created_at|date:"M d, Y" }}</td>
+                <td>
+                  <span class="badge {% if req.status == 'Approved' %}badge-green{% elif req.status == 'Rejected' %}badge-red{% else %}badge-amber{% endif %}">
+                    {{ req.status }}
+                  </span>
+                </td>
+                <td>{{ req.admin_remarks|default:"—" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p style="color:var(--yale-muted);font-size:13.5px;">You have not submitted any department requests yet.</p>
+    {% endif %}
+  </div>
+
+  <!-- Edit Contact Modal -->
+  <div class="modal-backdrop" id="editContactModal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3><i data-lucide="user-pen"></i> Update Contact Information</h3>
+        <button type="button" class="modal-close" data-modal-close><i data-lucide="x"></i></button>
+      </div>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="update_contact" />
+        <div class="modal-body" style="display:flex;flex-direction:column;gap:14px;">
+          <div class="form-group">
+            <label>Email Address</label>
+            {{ contact_form.email }}
+          </div>
+          <div class="form-group">
+            <label>Contact Number</label>
+            {{ contact_form.contact }}
+          </div>
+          <div class="form-group">
+            <label>Home / Campus Address</label>
+            {{ contact_form.address }}
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-modal-close>Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Submit Request Modal -->
+  <div class="modal-backdrop" id="submitRequestModal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3><i data-lucide="send"></i> Submit Department Request</h3>
+        <button type="button" class="modal-close" data-modal-close><i data-lucide="x"></i></button>
+      </div>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="submit_request" />
+        <div class="modal-body" style="display:flex;flex-direction:column;gap:14px;">
+          <div class="form-group">
+            <label>Request Type</label>
+            {{ request_form.request_type }}
+          </div>
+          <div class="form-group">
+            <label>Details</label>
+            {{ request_form.details }}
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-modal-close>Cancel</button>
+          <button type="submit" class="btn btn-primary">Submit Request</button>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

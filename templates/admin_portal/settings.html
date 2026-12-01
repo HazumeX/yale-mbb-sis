@@ -1,0 +1,199 @@
+{% extends "base_portal.html" %}
+{% block title %}System Settings — Yale University SIS{% endblock %}
+{% block topbar_subtitle %}Admin Dashboard{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h2 class="page-title">Settings</h2>
+      <div class="breadcrumb">Dashboard &rsaquo; System Configuration</div>
+    </div>
+  </div>
+
+  <!-- General & Grading Configuration + Academic Term Switcher -->
+  <div class="grid-2" style="margin-bottom:20px;">
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-header">
+        <div class="card-title"><i data-lucide="sliders-horizontal"></i> Department & Grading Policy</div>
+      </div>
+      <form method="post" style="display:flex;flex-direction:column;gap:13px;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="update_general" />
+        <div class="form-group"><label>Institution Name</label>{{ general_form.institution_name }}</div>
+        <div class="form-group"><label>Department Name</label>{{ general_form.department_name }}</div>
+        <div class="form-group"><label>Degree Program Name</label>{{ general_form.program_name }}</div>
+        <div class="form-grid-2">
+          <div class="form-group"><label>Program Short Label</label>{{ general_form.program_short }}</div>
+          <div class="form-group"><label>Major Name</label>{{ general_form.major_name }}</div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-group"><label>Midterm Weight (0.00–1.00)</label>{{ general_form.midterm_weight }}</div>
+          <div class="form-group"><label>Final Weight (0.00–1.00)</label>{{ general_form.final_weight }}</div>
+        </div>
+        <div class="form-group"><label>Passing Grade Point Cutoff (e.g. 3.00)</label>{{ general_form.passing_grade_point }}</div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;">
+          {{ general_form.allow_student_registration }} Allow Student Self-Registration
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;">
+          {{ general_form.require_registration_approval }} Require Admin Approval for New Registrations
+        </label>
+        <div style="display:flex;justify-content:flex-end;margin-top:4px;">
+          <button type="submit" class="btn btn-primary"><i data-lucide="save"></i> Save Policy</button>
+        </div>
+      </form>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:20px;">
+      <!-- Academic Terms -->
+      <div class="card" style="margin-bottom:0;">
+        <div class="card-header">
+          <div class="card-title"><i data-lucide="calendar-cog"></i> Academic Terms</div>
+        </div>
+        <div class="table-wrap" style="margin-bottom:14px;">
+          <table class="sis-table">
+            <thead><tr><th>Academic Year</th><th>Semester</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody>
+              {% for t in terms %}
+                <tr>
+                  <td><strong>{{ t.academic_year }}</strong></td>
+                  <td>{{ t.semester }}</td>
+                  <td>
+                    {% if t.is_active %}
+                      <span class="badge badge-green">Active Term</span>
+                    {% else %}
+                      <span class="badge badge-slate">Archived</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if not t.is_active %}
+                      <form method="post" style="display:inline;">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="activate_term" />
+                        <input type="hidden" name="term_pk" value="{{ t.pk }}" />
+                        <button type="submit" class="btn btn-outline btn-sm">Set Active</button>
+                      </form>
+                    {% else %}
+                      <span style="font-size:12px;color:var(--yale-muted);">Current</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <form method="post" class="form-grid-2">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="add_term" />
+          <div class="form-group"><label>Academic Year</label>{{ term_form.academic_year }}</div>
+          <div class="form-group"><label>Semester</label>{{ term_form.semester }}</div>
+          <div style="grid-column:span 2;display:flex;justify-content:space-between;align-items:center;">
+            <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;">
+              {{ term_form.is_active }} Set as Active immediately
+            </label>
+            <button type="submit" class="btn btn-primary btn-sm"><i data-lucide="plus"></i> Add Term</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Admin Account & Security -->
+      <div class="card" style="margin-bottom:0;">
+        <div class="card-header">
+          <div class="card-title"><i data-lucide="shield-check"></i> Administrator Account & Security</div>
+        </div>
+        <form method="post" style="display:flex;flex-direction:column;gap:12px;">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="update_admin_account" />
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label>Email</label>
+              <input type="email" name="email" value="{{ user.email }}" />
+            </div>
+            <div class="form-group">
+              <label>Display Role Title</label>
+              <input type="text" name="display_title" value="{{ user.display_title }}" />
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label>Current Password (to change)</label>
+              <input type="password" name="current_password" placeholder="••••••••" />
+            </div>
+            <div class="form-group">
+              <label>New Password</label>
+              <input type="password" name="new_password" placeholder="Min 6 characters" />
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;">
+            <button type="submit" class="btn btn-primary btn-sm"><i data-lucide="lock"></i> Update Account</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Master Data: Sections & Subjects -->
+  <div class="grid-2" id="subjects">
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-header">
+        <div class="card-title"><i data-lucide="layers"></i> Manage Sections</div>
+      </div>
+      <div class="table-wrap" style="margin-bottom:14px;max-height:240px;overflow-y:auto;">
+        <table class="sis-table">
+          <thead><tr><th>Code</th><th>Year Level</th><th>Capacity</th></tr></thead>
+          <tbody>
+            {% for s in sections %}
+              <tr>
+                <td><strong>{{ s.code }}</strong></td>
+                <td>{{ s.get_year_level_display }}</td>
+                <td>{{ s.capacity }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <form method="post" class="form-grid-2">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_section" />
+        <div class="form-group"><label>Section Code</label>{{ section_form.code }}</div>
+        <div class="form-group"><label>Year Level</label>{{ section_form.year_level }}</div>
+        <div class="form-group"><label>Capacity</label>{{ section_form.capacity }}</div>
+        <div style="display:flex;align-items:flex-end;">
+          <button type="submit" class="btn btn-primary btn-sm" style="width:100%;"><i data-lucide="plus"></i> Add Section</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-header">
+        <div class="card-title"><i data-lucide="book-open"></i> Manage Subjects</div>
+      </div>
+      <div class="table-wrap" style="margin-bottom:14px;max-height:240px;overflow-y:auto;">
+        <table class="sis-table">
+          <thead><tr><th>Code</th><th>Description</th><th>Units</th><th>Year</th></tr></thead>
+          <tbody>
+            {% for subj in subjects %}
+              <tr>
+                <td><strong>{{ subj.code }}</strong></td>
+                <td>{{ subj.description }}</td>
+                <td>{{ subj.units }}</td>
+                <td>{{ subj.get_year_level_display }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <form method="post" class="form-grid-2">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_subject" />
+        <div class="form-group"><label>Subject Code</label>{{ subject_form.code }}</div>
+        <div class="form-group"><label>Units</label>{{ subject_form.units }}</div>
+        <div class="form-group" style="grid-column:span 2;"><label>Description</label>{{ subject_form.description }}</div>
+        <div class="form-group"><label>Year Level</label>{{ subject_form.year_level }}</div>
+        <div class="form-group"><label>Semester</label>{{ subject_form.semester }}</div>
+        <div style="grid-column:span 2;display:flex;justify-content:flex-end;">
+          <button type="submit" class="btn btn-primary btn-sm"><i data-lucide="plus"></i> Add Subject</button>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

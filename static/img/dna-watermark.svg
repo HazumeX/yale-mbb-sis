@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none">
+  <!-- Subtle DNA double helix & molecular network -->
+  <g stroke="#00356B" stroke-opacity="0.16" stroke-width="2" stroke-linecap="round">
+    <path d="M20 230 C 70 180, 120 175, 175 125 C 205 98, 220 65, 235 30"/>
+    <path d="M55 240 C 85 185, 145 160, 165 110 C 185 60, 210 45, 235 10"/>
+    <line x1="56" y1="201" x2="77" y2="215"/>
+    <line x1="86" y1="181" x2="105" y2="195"/>
+    <line x1="115" y1="164" x2="134" y2="173"/>
+    <line x1="145" y1="143" x2="159" y2="148"/>
+    <line x1="170" y1="118" x2="180" y2="104"/>
+    <line x1="194" y1="88" x2="208" y2="70"/>
+  </g>
+  <!-- Molecular nodes -->
+  <g stroke="#286DC0" stroke-opacity="0.18" stroke-width="1.4">
+    <polygon points="48,96 72,82 96,96 96,124 72,138 48,124" fill="none"/>
+    <line x1="72" y1="82" x2="72" y2="56"/>
+    <line x1="96" y1="96" x2="122" y2="82"/>
+    <line x1="48" y1="124" x2="24" y2="138"/>
+  </g>
+  <g fill="#00356B" fill-opacity="0.22">
+    <circle cx="48" cy="96" r="4"/>
+    <circle cx="72" cy="82" r="4.5"/>
+    <circle cx="96" cy="96" r="3.5"/>
+    <circle cx="96" cy="124" r="4"/>
+    <circle cx="72" cy="138" r="3.5"/>
+    <circle cx="48" cy="124" r="4"/>
+    <circle cx="72" cy="56" r="5"/>
+    <circle cx="122" cy="82" r="4"/>
+    <circle cx="24" cy="138" r="3.5"/>
+    <circle cx="175" cy="125" r="4"/>
+    <circle cx="145" cy="143" r="3.5"/>
+    <circle cx="86" cy="181" r="4"/>
+  </g>
+</svg>

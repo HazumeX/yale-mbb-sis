@@ -1,0 +1,197 @@
+{% extends "base_portal.html" %}
+{% block title %}Student Dashboard — Yale University SIS{% endblock %}
+{% block topbar_subtitle %}Student Dashboard{% endblock %}
+
+{% block content %}
+  <!-- Welcome Banner -->
+  <div class="student-welcome-banner">
+    <h2>WELCOME BACK, {{ profile.full_name }}!</h2>
+    <p>Manage your academic records and stay updated with your school activities &bull; {{ active_term }}</p>
+  </div>
+
+  <!-- 4 Top-Accent KPI Cards -->
+  <div class="kpi-grid-4" style="margin-bottom:22px;">
+    <div class="student-kpi-card">
+      <div class="kpi-icon-center"><i data-lucide="book-open"></i></div>
+      <h4>Enrolled Subjects</h4>
+      <div class="kpi-value">{{ enrolled_subjects_count }}</div>
+      <div class="kpi-meta meta-muted">Active this semester</div>
+    </div>
+
+    <div class="student-kpi-card">
+      <div class="kpi-icon-center"><i data-lucide="layers"></i></div>
+      <h4>Total Units</h4>
+      <div class="kpi-value">{{ total_units }}</div>
+      <div class="kpi-meta meta-muted">Academic units</div>
+    </div>
+
+    <div class="student-kpi-card">
+      <div class="kpi-icon-center"><i data-lucide="trending-up"></i></div>
+      <h4>Current GWA</h4>
+      <div class="kpi-value">{% if current_gwa %}{{ current_gwa }}{% else %}—{% endif %}</div>
+      <div class="kpi-meta meta-green">Current average</div>
+    </div>
+
+    <div class="student-kpi-card">
+      <div class="kpi-icon-center"><i data-lucide="bell-ring"></i></div>
+      <h4>Notifications</h4>
+      <div class="kpi-value">{{ unread_count }}</div>
+      <div class="kpi-meta meta-blue">New announcements</div>
+    </div>
+  </div>
+
+  <!-- Announcements & Today's Schedule -->
+  <div class="grid-2" style="margin-bottom:22px;">
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-header">
+        <div class="card-title"><i data-lucide="megaphone"></i> Recent Announcements</div>
+        <a href="{% url 'student_announcements' %}" class="btn btn-outline btn-sm">View All</a>
+      </div>
+      {% if announcements %}
+        {% for ann in announcements %}
+          <div class="announcement-item {% if ann.is_pinned %}pinned{% endif %}">
+            <div class="announcement-item-head">
+              <h4>{{ ann.title }}</h4>
+              <span class="badge {% if ann.category == 'Urgent' %}badge-red{% elif ann.category == 'Event' %}badge-purple{% else %}badge-blue{% endif %}">
+                {{ ann.category }}
+              </span>
+            </div>
+            <p>{{ ann.content|truncatechars:140 }}</p>
+            <div class="announcement-meta">
+              <span><i data-lucide="clock" style="width:12px;height:12px;vertical-align:-2px;"></i> {{ ann.created_at|date:"M d, Y" }}</span>
+              {% if ann.id not in read_ids %}
+                <span class="badge badge-amber">New</span>
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty-state">
+          <div class="empty-icon"><i data-lucide="megaphone-off"></i></div>
+          <p>No announcements posted yet.</p>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-header">
+        <div class="card-title"><i data-lucide="calendar-clock"></i> Today's Schedule ({{ today_name }})</div>
+        <a href="{% url 'student_schedule' %}" class="btn btn-outline btn-sm">Full Schedule</a>
+      </div>
+      {% if todays_schedule %}
+        {% for sc in todays_schedule %}
+          <div class="sched-pill sched-{{ sc.color_tag }}" style="padding:12px 14px; margin-bottom:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong>{{ sc.subject.code }} — {{ sc.subject.description }}</strong>
+              <span style="font-weight:700;font-size:11.5px;">{{ sc.time_range_label }}</span>
+            </div>
+            <small style="margin-top:4px;">
+              Room: {{ sc.room.code|default:"TBA" }} &nbsp;&bull;&nbsp; Instructor: {{ sc.faculty.full_name|default:"TBA" }}
+            </small>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty-state">
+          <div class="empty-icon"><i data-lucide="calendar-check-2"></i></div>
+          <p>No classes scheduled for {{ today_name }}.</p>
+          <a href="{% url 'student_schedule' %}" class="btn btn-primary btn-sm" style="margin-top:10px;">View Weekly Timetable</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Interactive Academic Analytics Diagrams -->
+  <div class="grid-2">
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-header">
+        <div>
+          <div class="card-title"><i data-lucide="line-chart"></i> GWA Trend Across Terms</div>
+          <div class="card-subtitle">Lower GWA indicates stronger academic standing (1.00 = Highest)</div>
+        </div>
+      </div>
+      <div class="chart-box">
+        <canvas id="studentGwaChart"></canvas>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-header">
+        <div>
+          <div class="card-title"><i data-lucide="bar-chart-2"></i> Current Term Subject Scores (%)</div>
+          <div class="card-subtitle">Weighted numeric performance across enrolled subjects</div>
+        </div>
+      </div>
+      <div class="chart-box">
+        <canvas id="studentSubjectsChart"></canvas>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const gwaLabels = {{ gwa_labels_json|safe }};
+  const gwaValues = {{ gwa_values_json|safe }};
+  const subjLabels = {{ subj_labels_json|safe }};
+  const subjScores = {{ subj_scores_json|safe }};
+
+  const gwaCtx = document.getElementById('studentGwaChart');
+  if (gwaCtx && gwaLabels.length) {
+    new Chart(gwaCtx, {
+      type: 'line',
+      data: {
+        labels: gwaLabels,
+        datasets: [{
+          label: 'Term GWA',
+          data: gwaValues,
+          borderColor: '#00356B',
+          backgroundColor: 'rgba(40, 109, 192, 0.14)',
+          borderWidth: 3,
+          pointBackgroundColor: '#00356B',
+          pointRadius: 5,
+          tension: 0.35,
+          fill: true,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          y: {
+            reverse: true,
+            min: 1.0,
+            max: 3.0,
+            title: { display: true, text: 'GWA (1.00 Highest)' }
+          }
+        },
+        plugins: { legend: { display: false } }
+      }
+    });
+  }
+
+  const subjCtx = document.getElementById('studentSubjectsChart');
+  if (subjCtx && subjLabels.length) {
+    new Chart(subjCtx, {
+      type: 'bar',
+      data: {
+        labels: subjLabels,
+        datasets: [{
+          label: 'Final Score (%)',
+          data: subjScores,
+          backgroundColor: ['#00356B', '#286DC0', '#0D9488', '#4F46E5', '#2563EB', '#0284C7'],
+          borderRadius: 8,
+          maxBarThickness: 42,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          y: { min: 65, max: 100, title: { display: true, text: 'Percentage (%)' } }
+        },
+        plugins: { legend: { display: false } }
+      }
+    });
+  }
+</script>
+{% endblock %}

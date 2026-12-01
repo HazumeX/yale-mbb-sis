@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" fill="none">
+  <circle cx="40" cy="40" r="36" fill="rgba(255,255,255,0.12)" stroke="#FFFFFF" stroke-width="2"/>
+  <circle cx="40" cy="40" r="31" stroke="rgba(255,255,255,0.45)" stroke-width="1" stroke-dasharray="3 2"/>
+  <path d="M22 22H58V42C58 53 49.5 60.5 40 64C30.5 60.5 22 53 22 42V22Z" fill="#002855" stroke="#FFFFFF" stroke-width="2.2"/>
+  <!-- Open book emblem -->
+  <path d="M28 31C32 29.5 36.5 30 40 32.5C43.5 30 48 29.5 52 31V46C48 44.5 43.5 45 40 47.5C36.5 45 32 44.5 28 46V31Z" fill="#FFFFFF" fill-opacity="0.95"/>
+  <line x1="40" y1="32.5" x2="40" y2="47.5" stroke="#00356B" stroke-width="1.6"/>
+  <line x1="31" y1="35.5" x2="37" y2="36.8" stroke="#00356B" stroke-width="1.2" stroke-linecap="round"/>
+  <line x1="31" y1="39.5" x2="37" y2="40.8" stroke="#00356B" stroke-width="1.2" stroke-linecap="round"/>
+  <line x1="49" y1="35.5" x2="43" y2="36.8" stroke="#00356B" stroke-width="1.2" stroke-linecap="round"/>
+  <line x1="49" y1="39.5" x2="43" y2="40.8" stroke="#00356B" stroke-width="1.2" stroke-linecap="round"/>
+  <!-- Banner ribbon -->
+  <path d="M25 53C30 56 50 56 55 53" stroke="#93C5FD" stroke-width="1.8" stroke-linecap="round"/>
+</svg>

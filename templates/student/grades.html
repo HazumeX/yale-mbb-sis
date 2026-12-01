@@ -1,0 +1,136 @@
+{% extends "base_portal.html" %}
+{% block title %}Academic Grades — Yale University SIS{% endblock %}
+{% block topbar_subtitle %}Student Grades{% endblock %}
+
+{% block content %}
+  <div style="text-align:center;margin-bottom:20px;">
+    <h2 style="font-size:26px;font-weight:800;color:var(--yale-navy);">Academic Grades</h2>
+    <p style="font-size:13.5px;color:var(--yale-muted);margin-top:4px;">View your academic performance and course grades.</p>
+  </div>
+
+  <!-- Filters -->
+  <form method="get" class="filter-bar" style="justify-content:flex-end;">
+    <div class="form-group">
+      <label for="semester">Semester</label>
+      <select name="semester" id="semester" onchange="this.form.submit()">
+        {% for sem in semesters %}
+          <option value="{{ sem }}" {% if sem == selected_semester %}selected{% endif %}>{{ sem }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="academic_year">Academic Year</label>
+      <select name="academic_year" id="academic_year" onchange="this.form.submit()">
+        {% for yr in academic_years %}
+          <option value="{{ yr }}" {% if yr == selected_year %}selected{% endif %}>{{ yr }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </form>
+
+  <!-- Grades Table Card -->
+  <div class="card">
+    <div style="margin-bottom:14px;">
+      <div class="card-title"><i data-lucide="award"></i> Academic Grades</div>
+      <div class="card-subtitle">Your enrolled subjects and corresponding GPA points are displayed below ({{ selected_year }} &bull; {{ selected_semester }}).</div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="sis-table navy-header">
+        <thead>
+          <tr>
+            <th>Subject Code</th>
+            <th>Subject Description</th>
+            <th style="text-align:center;">Units</th>
+            <th style="text-align:center;">Midterm ({{ dept_settings.midterm_percent }}%)</th>
+            <th style="text-align:center;">Final ({{ dept_settings.final_percent }}%)</th>
+            <th style="text-align:center;">Grade</th>
+            <th style="text-align:center;">Remarks</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for g in grades %}
+            <tr>
+              <td><strong>{{ g.subject.code }}</strong></td>
+              <td>{{ g.subject.description }}</td>
+              <td style="text-align:center;">{{ g.subject.units }}</td>
+              <td style="text-align:center;">{{ g.midterm_score|default:"—" }}</td>
+              <td style="text-align:center;">{{ g.final_score|default:"—" }}</td>
+              <td style="text-align:center;font-weight:800;color:var(--yale-navy);">{{ g.grade_point|default:"—" }}</td>
+              <td style="text-align:center;">
+                <span class="badge {% if g.remarks == 'Passed' %}badge-green{% elif g.remarks == 'Failed' %}badge-red{% else %}badge-slate{% endif %}">
+                  {{ g.remarks }}
+                </span>
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="7" style="text-align:center;padding:30px;color:var(--yale-muted);">
+                No grades encoded for {{ selected_year }} — {{ selected_semester }}.
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- General Weighted Average Card (matches Screenshot 2) -->
+  <div class="card card-accent-top" style="text-align:center;padding:24px;">
+    <div style="font-size:13px;font-weight:700;letter-spacing:0.8px;color:var(--yale-navy);text-transform:uppercase;">
+      General Weighted Average
+    </div>
+    <div style="font-size:34px;font-weight:800;color:var(--yale-navy);margin-top:6px;">
+      {% if gwa %}{{ gwa }}{% else %}—{% endif %}
+    </div>
+    <div style="font-size:12.5px;color:var(--yale-muted);margin-top:4px;">
+      Total Enrolled Units: <strong>{{ total_units }}</strong>
+      {% if gwa and gwa <= 1.75 %}
+        &nbsp;&bull;&nbsp; <span class="badge badge-green">Dean's Honors Standing</span>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if grades %}
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title"><i data-lucide="bar-chart-3"></i> Grade Point Comparison</div>
+          <div class="card-subtitle">Lower grade point values indicate higher performance (1.00 = Excellent)</div>
+        </div>
+      </div>
+      <div class="chart-box-sm">
+        <canvas id="gradesComparisonChart"></canvas>
+      </div>
+    </div>
+  {% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const labels = {{ chart_labels_json|safe }};
+  const points = {{ chart_points_json|safe }};
+  const ctx = document.getElementById('gradesComparisonChart');
+  if (ctx && labels.length) {
+    new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{
+          label: 'Grade Point',
+          data: points,
+          backgroundColor: points.map(v => v <= 1.5 ? '#059669' : v <= 2.25 ? '#00356B' : v <= 3.0 ? '#D97706' : '#DC2626'),
+          borderRadius: 8,
+          maxBarThickness: 48,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { y: { min: 0, max: 3.5, title: { display: true, text: 'Grade Point' } } },
+        plugins: { legend: { display: false } }
+      }
+    });
+  }
+</script>
+{% endblock %}

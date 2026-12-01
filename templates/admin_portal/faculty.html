@@ -1,0 +1,283 @@
+{% extends "base_portal.html" %}
+{% block title %}Faculty Management — Yale University SIS{% endblock %}
+{% block topbar_subtitle %}Admin Dashboard{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h2 class="page-title">Faculty</h2>
+      <div class="breadcrumb">Dashboard &rsaquo; Faculty Management</div>
+    </div>
+  </div>
+
+  <!-- Search & Filters (matches Screenshot 11) -->
+  <form method="get" class="filter-bar">
+    <div class="form-group grow">
+      <label>Search Faculty</label>
+      <input type="text" name="q" value="{{ q }}" placeholder="Search by name, employee ID, or department..." />
+    </div>
+    <div class="form-group">
+      <label>Department</label>
+      <select name="department" onchange="this.form.submit()">
+        <option value="">All Departments</option>
+        {% for d in departments %}
+          <option value="{{ d }}" {% if dept_filter == d %}selected{% endif %}>{{ d }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Status</label>
+      <select name="status" onchange="this.form.submit()">
+        <option value="">All Status</option>
+        <option value="Active" {% if status_filter == 'Active' %}selected{% endif %}>Active</option>
+        <option value="Inactive" {% if status_filter == 'Inactive' %}selected{% endif %}>Inactive</option>
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary btn-sm"><i data-lucide="search"></i> Filter</button>
+  </form>
+
+  <!-- 3 KPI Cards -->
+  <div class="kpi-grid-3">
+    <div class="kpi-card" style="display:flex;align-items:center;gap:16px;">
+      <div class="kpi-icon-circle kpi-navy"><i data-lucide="users"></i></div>
+      <div>
+        <div class="kpi-label">Total Faculty</div>
+        <div class="kpi-value">{{ total_faculty }}</div>
+      </div>
+    </div>
+    <div class="kpi-card" style="display:flex;align-items:center;gap:16px;">
+      <div class="kpi-icon-circle kpi-emerald"><i data-lucide="badge-check"></i></div>
+      <div>
+        <div class="kpi-label">Active Faculty</div>
+        <div class="kpi-value">{{ active_faculty }}</div>
+      </div>
+    </div>
+    <div class="kpi-card" style="display:flex;align-items:center;gap:16px;">
+      <div class="kpi-icon-circle kpi-amber"><i data-lucide="pause-circle"></i></div>
+      <div>
+        <div class="kpi-label">Inactive Faculty</div>
+        <div class="kpi-value">{{ inactive_faculty }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main List + Quick Actions -->
+  <div class="grid-main-aside">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i data-lucide="briefcase"></i> Faculty List</div>
+      </div>
+      <div class="table-wrap">
+        <table class="sis-table">
+          <thead>
+            <tr>
+              <th>Employee ID</th>
+              <th>Full Name</th>
+              <th>Department</th>
+              <th>Position</th>
+              <th>Status</th>
+              <th style="text-align:right;">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for f in faculty_list %}
+              <tr>
+                <td><strong>{{ f.employee_id }}</strong></td>
+                <td>
+                  <div style="font-weight:600;color:#0F172A;">{{ f.full_name }}</div>
+                  <div style="font-size:11.5px;color:var(--yale-muted);">{{ f.email }}</div>
+                </td>
+                <td>{{ f.department }}</td>
+                <td>{{ f.position }}</td>
+                <td>
+                  <span class="badge {% if f.status == 'Active' %}badge-green{% else %}badge-slate{% endif %}">
+                    {{ f.status }}
+                  </span>
+                </td>
+                <td style="text-align:right;white-space:nowrap;">
+                  <button
+                    type="button"
+                    class="btn btn-outline btn-sm"
+                    onclick="openEditFaculty(this)"
+                    data-pk="{{ f.pk }}"
+                    data-eid="{{ f.employee_id }}"
+                    data-name="{{ f.full_name }}"
+                    data-email="{{ f.email }}"
+                    data-dept="{{ f.department }}"
+                    data-pos="{{ f.position }}"
+                    data-status="{{ f.status }}"
+                    data-max="{{ f.max_units }}"
+                  >
+                    <i data-lucide="pencil"></i> Edit
+                  </button>
+                  <form method="post" style="display:inline;" onsubmit="return confirm('Remove {{ f.full_name }}?');">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="delete" />
+                    <input type="hidden" name="faculty_pk" value="{{ f.pk }}" />
+                    <button type="submit" class="btn btn-danger btn-sm btn-icon"><i data-lucide="trash-2"></i></button>
+                  </form>
+                </td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="6">
+                  <div class="empty-state">
+                    <div class="empty-icon"><i data-lucide="users"></i></div>
+                    <p>No faculty records found.</p>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i data-lucide="zap"></i> Quick Actions</div>
+      </div>
+      <div class="quick-actions-list">
+        <button type="button" class="quick-action-btn row-style" data-modal-open="addFacultyModal">
+          <i data-lucide="user-plus"></i> <span>Add Faculty</span>
+        </button>
+        <button type="button" class="quick-action-btn row-style" data-modal-open="deptLoadModal">
+          <i data-lucide="bar-chart-horizontal"></i> <span>View Department Load</span>
+        </button>
+        <a href="?q={{ q }}&department={{ dept_filter }}&status={{ status_filter }}&export=csv" class="quick-action-btn row-style">
+          <i data-lucide="download"></i> <span>Export Faculty List</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Faculty Modal -->
+  <div class="modal-backdrop" id="addFacultyModal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3><i data-lucide="user-plus"></i> Add Faculty Member</h3>
+        <button type="button" class="modal-close" data-modal-close><i data-lucide="x"></i></button>
+      </div>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="create" />
+        <div class="modal-body form-grid-2">
+          <div class="form-group"><label>Employee ID *</label>{{ form.employee_id }}</div>
+          <div class="form-group"><label>Full Name *</label>{{ form.full_name }}</div>
+          <div class="form-group"><label>Email</label>{{ form.email }}</div>
+          <div class="form-group"><label>Department</label>{{ form.department }}</div>
+          <div class="form-group"><label>Position</label>{{ form.position }}</div>
+          <div class="form-group"><label>Status</label>{{ form.status }}</div>
+          <div class="form-group"><label>Max Teaching Units</label>{{ form.max_units }}</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-modal-close>Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Faculty</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit Faculty Modal -->
+  <div class="modal-backdrop" id="editFacultyModal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3><i data-lucide="pencil"></i> Edit Faculty Member</h3>
+        <button type="button" class="modal-close" data-modal-close><i data-lucide="x"></i></button>
+      </div>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="edit" />
+        <input type="hidden" name="faculty_pk" id="ef_pk" />
+        <div class="modal-body form-grid-2">
+          <div class="form-group"><label>Employee ID *</label><input type="text" name="employee_id" id="ef_eid" required /></div>
+          <div class="form-group"><label>Full Name *</label><input type="text" name="full_name" id="ef_name" required /></div>
+          <div class="form-group"><label>Email</label><input type="email" name="email" id="ef_email" /></div>
+          <div class="form-group"><label>Department</label><input type="text" name="department" id="ef_dept" /></div>
+          <div class="form-group">
+            <label>Position</label>
+            <select name="position" id="ef_pos">
+              <option value="Professor">Professor</option>
+              <option value="Associate Professor">Associate Professor</option>
+              <option value="Assistant Professor">Assistant Professor</option>
+              <option value="Instructor">Instructor</option>
+              <option value="Lab Coordinator">Lab Coordinator</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Status</label>
+            <select name="status" id="ef_status">
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+          </div>
+          <div class="form-group"><label>Max Units</label><input type="number" name="max_units" id="ef_max" /></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-modal-close>Cancel</button>
+          <button type="submit" class="btn btn-primary">Update</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Department Load Modal -->
+  <div class="modal-backdrop" id="deptLoadModal">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h3><i data-lucide="bar-chart-horizontal"></i> Faculty Teaching & Advising Load ({{ active_term }})</h3>
+        <button type="button" class="modal-close" data-modal-close><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="table-wrap">
+          <table class="sis-table">
+            <thead>
+              <tr>
+                <th>Faculty Member</th>
+                <th>Classes</th>
+                <th>Assigned Units</th>
+                <th>Advisees</th>
+                <th>Load Utilization</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in load_rows %}
+                <tr>
+                  <td><strong>{{ row.faculty.full_name }}</strong><div style="font-size:11.5px;color:var(--yale-muted);">{{ row.faculty.position }}</div></td>
+                  <td>{{ row.classes_count }}</td>
+                  <td>{{ row.units }} / {{ row.faculty.max_units }}</td>
+                  <td>{{ row.advisees_count }}</td>
+                  <td style="min-width:140px;">
+                    <div style="background:#E2E8F0;height:8px;border-radius:999px;overflow:hidden;">
+                      <div style="background:var(--yale-navy);height:100%;width:{{ row.utilization }}%;"></div>
+                    </div>
+                    <small style="color:var(--yale-muted);">{{ row.utilization }}%</small>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-modal-close>Close</button>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function openEditFaculty(btn) {
+    document.getElementById('ef_pk').value = btn.dataset.pk;
+    document.getElementById('ef_eid').value = btn.dataset.eid;
+    document.getElementById('ef_name').value = btn.dataset.name;
+    document.getElementById('ef_email').value = btn.dataset.email;
+    document.getElementById('ef_dept').value = btn.dataset.dept;
+    document.getElementById('ef_pos').value = btn.dataset.pos;
+    document.getElementById('ef_status').value = btn.dataset.status;
+    document.getElementById('ef_max').value = btn.dataset.max;
+    document.getElementById('editFacultyModal').classList.add('open');
+  }
+</script>
+{% endblock %}

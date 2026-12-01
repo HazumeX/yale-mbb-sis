@@ -1,0 +1,86 @@
+{% extends "base_portal.html" %}
+{% load sis_tags %}
+{% block title %}Class Schedule — Yale University SIS{% endblock %}
+{% block topbar_subtitle %}Student Schedule{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h2 class="page-title">Class Schedule</h2>
+      <div class="breadcrumb">Section: <strong>{{ profile.section.code|default:"Not Assigned" }}</strong> &bull; {{ active_term.academic_year }}</div>
+    </div>
+    <form method="get" class="form-group" style="min-width:190px;">
+      <label for="semester">Semester</label>
+      <select name="semester" id="semester" onchange="this.form.submit()">
+        {% for sem in semesters %}
+          <option value="{{ sem }}" {% if sem == selected_semester %}selected{% endif %}>{{ sem }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+
+  <!-- 3 KPI Cards (matches Screenshot 6) -->
+  <div class="kpi-grid-3">
+    <div class="kpi-card" style="display:flex;align-items:center;gap:16px;">
+      <div class="kpi-icon-circle kpi-navy"><i data-lucide="book-marked"></i></div>
+      <div>
+        <div class="kpi-value" style="font-size:24px;">{{ subjects_count }}</div>
+        <div class="kpi-label">Subjects</div>
+      </div>
+    </div>
+    <div class="kpi-card" style="display:flex;align-items:center;gap:16px;">
+      <div class="kpi-icon-circle kpi-navy"><i data-lucide="clock-3"></i></div>
+      <div>
+        <div class="kpi-value" style="font-size:24px;">{{ total_units }}</div>
+        <div class="kpi-label">Total Units</div>
+      </div>
+    </div>
+    <div class="kpi-card" style="display:flex;align-items:center;gap:16px;">
+      <div class="kpi-icon-circle kpi-navy"><i data-lucide="calendar-range"></i></div>
+      <div>
+        <div class="kpi-value" style="font-size:22px;">{{ class_days_label }}</div>
+        <div class="kpi-label">Class Days</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Weekly Schedule Grid -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><i data-lucide="calendar-days"></i> Weekly Schedule</div>
+    </div>
+    <div class="schedule-grid-wrap">
+      <table class="schedule-table">
+        <thead>
+          <tr>
+            <th>Time</th>
+            {% for day in weekdays %}
+              <th>{{ day }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for hour, hour_label in schedule_hours %}
+            <tr>
+              <td class="time-col">{{ hour_label }}</td>
+              {% with row_days=grid|get_item:hour %}
+                {% for day in weekdays %}
+                  <td>
+                    {% for sc in row_days|get_item:day %}
+                      <div class="sched-pill sched-{{ sc.color_tag }}">
+                        <strong>{{ sc.subject.code }}</strong>
+                        <small>{{ sc.subject.description }}</small>
+                        <small>{{ sc.time_range_label }}</small>
+                        <small>Room: {{ sc.room.code|default:"TBA" }}</small>
+                      </div>
+                    {% endfor %}
+                  </td>
+                {% endfor %}
+              {% endwith %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

@@ -1,0 +1,71 @@
+{% extends "base_portal.html" %}
+{% block title %}Student Requests — Yale University SIS{% endblock %}
+{% block topbar_subtitle %}Admin Dashboard{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h2 class="page-title">Pending Requests</h2>
+      <div class="breadcrumb">Dashboard &rsaquo; Student Requests</div>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <a href="{% url 'admin_requests' %}" class="btn {% if not status_filter %}btn-primary{% else %}btn-outline{% endif %} btn-sm">All</a>
+      <a href="?status=Pending" class="btn {% if status_filter == 'Pending' %}btn-primary{% else %}btn-outline{% endif %} btn-sm">Pending ({{ pending_count }})</a>
+      <a href="?status=Approved" class="btn {% if status_filter == 'Approved' %}btn-primary{% else %}btn-outline{% endif %} btn-sm">Approved ({{ approved_count }})</a>
+      <a href="?status=Rejected" class="btn {% if status_filter == 'Rejected' %}btn-primary{% else %}btn-outline{% endif %} btn-sm">Rejected ({{ rejected_count }})</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="table-wrap">
+      <table class="sis-table">
+        <thead>
+          <tr>
+            <th>Student</th>
+            <th>Request Type</th>
+            <th>Details</th>
+            <th>Submitted</th>
+            <th>Status</th>
+            <th>Review Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for req in requests_list %}
+            <tr>
+              <td>
+                <strong>{{ req.student.full_name }}</strong>
+                <div style="font-size:11.5px;color:var(--yale-muted);">{{ req.student.student_id }} &bull; {{ req.student.section.code|default:"—" }}</div>
+              </td>
+              <td><span class="badge badge-blue">{{ req.request_type }}</span></td>
+              <td style="max-width:300px;">{{ req.details }}</td>
+              <td>{{ req.created_at|date:"M d, Y" }}</td>
+              <td>
+                <span class="badge {% if req.status == 'Approved' %}badge-green{% elif req.status == 'Rejected' %}badge-red{% else %}badge-amber{% endif %}">
+                  {{ req.status }}
+                </span>
+              </td>
+              <td>
+                <form method="post" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                  {% csrf_token %}
+                  <input type="hidden" name="request_pk" value="{{ req.pk }}" />
+                  <input type="text" name="admin_remarks" value="{{ req.admin_remarks }}" placeholder="Remarks..." style="width:150px;padding:6px 8px;font-size:12px;" />
+                  <button type="submit" name="status" value="Approved" class="btn btn-success btn-sm">Approve</button>
+                  <button type="submit" name="status" value="Rejected" class="btn btn-danger btn-sm">Reject</button>
+                </form>
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="6">
+                <div class="empty-state">
+                  <div class="empty-icon"><i data-lucide="check-circle-2"></i></div>
+                  <p>No student requests found.</p>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

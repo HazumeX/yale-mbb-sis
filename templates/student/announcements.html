@@ -1,0 +1,60 @@
+{% extends "base_portal.html" %}
+{% block title %}Announcements — Yale University SIS{% endblock %}
+{% block topbar_subtitle %}Department Announcements{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h2 class="page-title">Department Announcements</h2>
+      <div class="breadcrumb">Official updates from the Department of Molecular Biophysics and Biochemistry</div>
+    </div>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="mark_read_id" value="all" />
+      <button type="submit" class="btn btn-outline btn-sm">
+        <i data-lucide="check-check"></i> Mark All as Read
+      </button>
+    </form>
+  </div>
+
+  <div class="card">
+    {% if announcements %}
+      {% for ann in announcements %}
+        <div class="announcement-item {% if ann.is_pinned %}pinned{% endif %}">
+          <div class="announcement-item-head">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              {% if ann.is_pinned %}
+                <span class="badge badge-blue"><i data-lucide="pin" style="width:12px;height:12px;"></i> Pinned</span>
+              {% endif %}
+              <h4>{{ ann.title }}</h4>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="badge {% if ann.category == 'Urgent' %}badge-red{% elif ann.category == 'Event' %}badge-purple{% elif ann.category == 'Schedule' %}badge-amber{% else %}badge-blue{% endif %}">
+                {{ ann.category }}
+              </span>
+              {% if ann.id not in read_ids %}
+                <form method="post" style="display:inline;">
+                  {% csrf_token %}
+                  <input type="hidden" name="mark_read_id" value="{{ ann.id }}" />
+                  <button type="submit" class="btn btn-outline btn-sm">Mark Read</button>
+                </form>
+              {% else %}
+                <span class="badge badge-slate">Read</span>
+              {% endif %}
+            </div>
+          </div>
+          <p style="margin-top:6px;">{{ ann.content }}</p>
+          <div class="announcement-meta">
+            <span><i data-lucide="users" style="width:12px;height:12px;vertical-align:-2px;"></i> Audience: {{ ann.target_audience }}</span>
+            <span><i data-lucide="calendar" style="width:12px;height:12px;vertical-align:-2px;"></i> {{ ann.created_at|date:"F d, Y • g:i A" }}</span>
+          </div>
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty-state">
+        <div class="empty-icon"><i data-lucide="megaphone-off"></i></div>
+        <p>No announcements available at this time.</p>
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}
